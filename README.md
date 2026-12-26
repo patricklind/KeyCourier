@@ -24,3 +24,4 @@ The app used to be called SSH til server. KeyCourier copies your saved servers a
 
 - The installers are not approved by Apple or Microsoft, so both systems show a warning.
 - The Windows version does not support ProxyJump or host certificates.
+- On Windows, two ports on the same server cannot use two different SSH agents in Terminal. The last one you set up is used for both.

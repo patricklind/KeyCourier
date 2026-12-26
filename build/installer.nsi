@@ -29,14 +29,21 @@ VIAddVersionKey "LegalCopyright" "Patrick"
 LangString WTXT ${LANG_ENGLISH} "This app puts your public SSH key on a server, so you can log in without a password. The private key stays in your password manager.$\r$\n$\r$\nYou need:$\r$\n- 64-bit Windows 10 or 11$\r$\n- 1Password, Bitwarden, KeePassXC, Proton Pass or Keeper with an SSH key$\r$\n- The server's address, your username and your password$\r$\n$\r$\nThe server must run Linux or another Unix system."
 LangString FTXT ${LANG_ENGLISH} "The app is installed. You can find it in the Start menu.$\r$\n$\r$\nThe start page shows whether you still need to turn on the SSH agent."
 LangString BUSY ${LANG_ENGLISH} "Close KeyCourier (formerly SSH til server) and try again."
-; The folder is fixed, so the installer can never empty another folder (for example through /D=)
 LangString OLDPC ${LANG_ENGLISH} "KeyCourier needs 64-bit Windows 10 or 11."
+LangString OLDARM ${LANG_ENGLISH} "On a PC with an ARM processor, KeyCourier needs Windows 11."
 Function .onInit
   ${IfNot} ${RunningX64}
   ${OrIfNot} ${AtLeastWin10}
     MessageBox MB_OK|MB_ICONSTOP "$(OLDPC)" /SD IDOK
     Abort
   ${EndIf}
+  ; Windows 10 on ARM cannot run 64-bit Intel programs. Windows 11 can
+  ${If} ${IsNativeARM64}
+  ${AndIfNot} ${AtLeastBuild} 22000
+    MessageBox MB_OK|MB_ICONSTOP "$(OLDARM)" /SD IDOK
+    Abort
+  ${EndIf}
+  ; The folder is fixed, so the installer can never empty another folder (for example through /D=)
   StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${N}"
 FunctionEnd
 Function un.onInit
@@ -57,10 +64,6 @@ FunctionEnd
 Section
   !insertmacro CHECKCLOSED "$INSTDIR\${N}.exe" new
   !insertmacro CHECKCLOSED "$LOCALAPPDATA\Programs\${OLD}\${OLD}.exe" old
-  ; Remove the old app. Its saved servers in %APPDATA% stay, so KeyCourier can copy them
-  RMDir /r "$LOCALAPPDATA\Programs\${OLD}"
-  Delete "$SMPROGRAMS\${OLD}.lnk"
-  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SSHtilserver"
   RMDir /r "$INSTDIR"
   SetOutPath "$INSTDIR"
   File /r "${APP}/*"
@@ -74,6 +77,10 @@ Section
   WriteRegStr HKCU "${UK}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
   WriteRegDWORD HKCU "${UK}" "NoModify" 1
   WriteRegDWORD HKCU "${UK}" "NoRepair" 1
+  ; Remove the old app last, so there is always one that works. Its saved servers in %APPDATA% stay, so KeyCourier can copy them
+  RMDir /r "$LOCALAPPDATA\Programs\${OLD}"
+  Delete "$SMPROGRAMS\${OLD}.lnk"
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SSHtilserver"
 SectionEnd
 Section Uninstall
   !insertmacro CHECKCLOSED "$INSTDIR\${N}.exe" new

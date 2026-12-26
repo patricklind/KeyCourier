@@ -89,7 +89,7 @@ function agents() {
     found.push({ sock, id: v.id, name: v.id === 'system' && !appPath(v) ? 'The Mac’s own agent' : v.name, system: !!system });
   };
   for (const v of VAULTS) for (const s of v.socks) add(path.join(HOME, s), v);
-  for (const l of read(AGENTS).split('\n')) add(sockPath(l));
+  for (const l of lines(AGENTS)) add(path.isAbsolute(l) ? l : sockPath(l)); // saved paths may hold spaces
   for (const f of ['.zshenv', '.zprofile', '.zshrc', '.bash_profile', '.bashrc', '.profile'])
     for (const l of read(path.join(HOME, f)).split('\n')) if (/^\s*(export\s+|launchctl\s+setenv\s+["']?)?SSH_AUTH_SOCK/.test(l)) add(sockPath(l));
   for (const l of read(CONFIG).split(/\r?\n/)) if (/^\s*IdentityAgent\s/i.test(l)) add(sockPath(l));
@@ -149,7 +149,7 @@ function configHosts() {
   for (const l of read(CONFIG).split(/\r?\n/)) {
     if (MARKS.some(m => l.startsWith(`# >>> ${m}: `))) own = true; else if (MARKS.some(m => l.startsWith(`# <<< ${m}: `))) own = false;
     if (own) continue;
-    const m = /^\s*host\s+(.+)$/i.exec(l);
+    const m = /^\s*host(?:\s*=\s*|\s+)([^#]+)/i.exec(l);
     if (m) r.push(...m[1].trim().split(/\s+/).filter(h => /^[A-Za-z0-9][\w.-]*$/.test(h)));
   }
   return r;
@@ -173,17 +173,18 @@ function parseServer(text) {
 
 function explain(err, s) {
   if (/REVOKED HOST KEY/.test(err)) return 'The server’s key is marked as revoked on your computer, so the app will not connect. Ask whoever runs the server before you do anything.';
-  if (/IDENTIFICATION HAS CHANGED/.test(err)) return `The server has a new identity since your computer last saw it. If it was reinstalled, run "ssh-keygen -R ${s.port ? `[${s.host}]:${s.port}` : s.host}" in Terminal and try again. Otherwise, find out why first.`;
+  if (/IDENTIFICATION HAS CHANGED/.test(err)) return `The server has a new identity since your computer last saw it. If it was reinstalled, run ssh-keygen -R '${(/Host key for ([\w.:[\]-]+) has changed/.exec(err) || [])[1] || (s.port ? `[${s.host}]:${s.port}` : s.host)}' in Terminal and try again. Otherwise, find out why first.`;
   if (/requested strict checking/.test(err)) return 'Your SSH settings only allow servers your computer already knows, and it does not know this one. Nothing was changed.';
   if (/host certificates/.test(err)) return 'Your computer checks this server with a certificate, and the Windows version does not support that yet.';
-  if (/No route to host/.test(err)) return 'Your computer cannot reach the server. Check the address and the network' + (WIN ? '.' : ', and that the app is allowed under System Settings → Privacy & Security → Local Network.');
+  if (/No route to host|Network is unreachable/.test(err)) return 'Your computer cannot reach the server. Check the address and the network' + (WIN ? '.' : ', and that the app is allowed under System Settings → Privacy & Security → Local Network.');
   if (/timed out/i.test(err)) return 'The server does not answer. Check the address and whether you need to be on a VPN.';
   if (/Connection refused/.test(err)) return 'The server does not accept SSH on that port.';
-  if (/Could not resolve/.test(err)) return 'That server name does not exist. Check the spelling.';
+  if (/Could not resolve/.test(err)) return 'That server name could not be found. Check the spelling and your network.';
   if (/Host key verification failed/.test(err)) return 'The server was not approved, so nothing was changed.';
   if (/Too many authentication failures/.test(err)) return 'The server refused after too many login attempts. Check the password and try again.';
   if (/Permission denied/.test(err)) return 'The server refused the login. Check the username and password, and whether the server allows password login.';
   if (/ProxyJump/.test(err)) return 'The server is set up with ProxyJump, which the Windows version does not support yet.';
+  if (!err || /Connection (closed|reset|lost)|ECONNRESET/i.test(err)) return 'The server closed the connection. It may have waited too long for the password. Try again.';
   return 'Something went wrong on the way to the server.';
 }
 
@@ -239,8 +240,9 @@ class Job {
         fs.rmSync(dir, { recursive: true, force: true });
         done({ code, out, err: err.trim() });
       };
-      child.stdout.on('data', d => out += d);
-      child.stderr.on('data', d => err += d);
+      // A server that never stops talking must not fill the memory
+      child.stdout.on('data', d => { if (out.length < 1e6) out += d; else this.kill(); });
+      child.stderr.on('data', d => { if (err.length < 1e6) err += d; else this.kill(); });
       child.on('error', e => { err += e.message; end(-1); });
       child.on('close', end);
       child.stdin.on('error', () => {});
@@ -268,17 +270,22 @@ function saveConfig(s, key, agent) {
   const user = s.dest.includes('@') ? s.dest.split('@')[0] : '', who = blockName(s);
   const mark = (c, n) => MARKS.map(m => raw(`# ${c} ${m}: ${n}`));
   const start = mark('>>>', who), stop = mark('<<<', who);
+  // The port ssh uses when no -p is given
+  let std = ''; if (!WIN) try { std = (/^port (\d+)$/m.exec(execFileSync('ssh', ['-G', '-F', CONFIG, '--', s.dest], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 })) || [])[1]; } catch {}
   // A block for the same server that is narrower than the new one: it names a user or a port, and the new one does not
   const narrower = l => {
     const m = MARKS.map(x => raw(`# >>> ${x}: `)).find(x => l.startsWith(x)), n = m && /^(?:(.+)@)?([^@:]+)(?::(\d+))?$/.exec(l.slice(m.length));
-    return !!n && n[2] === s.host && (user ? !WIN && n[1] === user && !s.port && !!n[3] : !!n[1] || (!WIN && !s.port && !!n[3]));
+    return !!n && n[2] === s.host && (user ? !WIN && n[1] === user && !s.port && !!n[3] && !['22', std].includes(n[3]) : !!n[1] || (!WIN && !s.port && !!n[3]));
   };
   const old = fs.existsSync(CONFIG) ? fs.readFileSync(CONFIG, 'latin1') : '';
   let skip = false, up = false, port = '';
   const first = [], kept = []; // first: narrower blocks must come before the new one, since ssh uses the first match
   for (const x of old.split('\n')) {
     const l = x.replace(/\r$/, '');
+    const inside = skip || up;
     if (start.includes(l)) skip = true; else if (narrower(l)) up = true;
+    // The block ended with Match all. Leave one behind, or the lines below would belong to the user's Host above
+    if (!inside && (skip || up) && kept.some(y => /^\s*(host|match)\b/i.test(y)) && !/^Match all\r?$/.test(kept.at(-1))) kept.push('Match all');
     if (!skip) (up ? first : kept).push(x); else if (!s.port && /^  Port \d+$/.test(l)) port = l; // older versions kept the port here
     if (stop.includes(l)) skip = false; else if (MARKS.some(m => l.startsWith(raw(`# <<< ${m}: `)))) up = false;
   }
@@ -288,7 +295,6 @@ function saveConfig(s, key, agent) {
   // %p is still 22 this early when no -p is given. On Windows the newest block simply comes first
   let only = '';
   if (s.port && !WIN) {
-    let std = ''; try { std = (/^port (\d+)$/m.exec(execFileSync('ssh', ['-G', '-F', CONFIG, '--', s.dest], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 })) || [])[1]; } catch {}
     only = ` exec "test %p = ${+s.port}${std === String(+s.port) && std !== '22' ? ' -o %p = 22' : ''}"`;
   }
   const block = ['# >>> KeyCourier: ' + who, user || only ? `Match originalhost ${s.host}${user ? ' user ' + user : ''}${only}` : `Host ${s.host}`, ...(port ? [port] : []), `  IdentityFile ~/.ssh/${pub}`, '  IdentitiesOnly yes',
@@ -317,7 +323,8 @@ const strict = (s, port) => new Promise(done => execFile('ssh', [...port, '-G', 
 // onStep(step, state, text): state = run | ok | warn | fail
 async function copyKey(job, { key, server, setup, agent: want }, onStep) {
   const s = parseServer(server), k = parseKey(key);
-  const plain = ['-o', 'ControlMaster=no', '-o', 'ControlPath=none', '-o', 'RemoteCommand=none', '-o', 'RequestTTY=no']; // the user's own settings must not get in the way
+  const plain = ['-o', 'ControlMaster=no', '-o', 'ControlPath=none', '-o', 'RemoteCommand=none', '-o', 'RequestTTY=no',
+    '-o', 'ForwardAgent=no', '-o', 'ClearAllForwardings=yes']; // the user's own settings must not get in the way, or let the server use the agent
   if (s.error) return { ok: false, message: s.error };
   if (!k) return { ok: false, message: 'That does not look like a public SSH key.' };
   const port = s.port ? ['-p', s.port] : [];
@@ -332,6 +339,10 @@ async function copyKey(job, { key, server, setup, agent: want }, onStep) {
   onStep('copy', 'ok', added ? 'The key is on the server' : 'The key was already there');
   try { remember(s.label); } catch {}
 
+  if (WIN && !win.canTest(k.key)) {
+    onStep('test', 'warn', 'Login was not tested');
+    return { ok: false, copied: true, message: 'The key is on the server, but the Windows version cannot test this type of key.' };
+  }
   // Find the agent that holds the key (also when it was pasted by hand)
   const as = await agents(); let agent = as.find(a => a.sock === want);
   if (!agent) { const l = await Promise.all(as.map(agentKeys)); agent = as[l.findIndex(x => x.some(y => y.key === k.key))]; }

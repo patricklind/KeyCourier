@@ -4,6 +4,11 @@ function pick(n, focus) {
   sel = n;
   [...$('keys').children].forEach((b, i) => { b.setAttribute('aria-checked', i === n); b.tabIndex = i === n ? 0 : -1; if (i === n && focus) b.focus(); });
 }
+const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
+const icon = id => { const n = 'http://www.w3.org/2000/svg', s = document.createElementNS(n, 'svg'), u = document.createElementNS(n, 'use'); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '#i-' + id); s.append(u); return s; };
+// The error is shown right after the field it is about
+const fail = (at, text) => { at.after($('err')); if (at !== $('nokeys')) at.setAttribute('aria-invalid', 'true'); $('err').textContent = text; };
+const clear = () => { $('err').textContent = ''; $('server').removeAttribute('aria-invalid'); $('pub').removeAttribute('aria-invalid'); };
 const head = id => $(id).querySelector('h1').focus();
 const status = t => { if ($('keystatus').textContent !== t) $('keystatus').textContent = t; };
 async function loadKeys() {
@@ -13,39 +18,42 @@ async function loadKeys() {
   const old = keys[sel] && keys[sel].key, had = $('keys').contains(document.activeElement);
   loading = false; keys = r.keys;
   $('keys').replaceChildren(...keys.map((k, n) => {
-    const b = document.createElement('button'), t = document.createElement('b'), f = document.createElement('span');
-    b.className = 'key'; b.type = 'button'; b.setAttribute('role', 'radio'); t.textContent = k.name; f.textContent = k.type.replace('ssh-', '') + '  ' + k.fp; const v = document.createElement('em'); v.textContent = k.vault; b.append(v, t, f);
-    b.onclick = () => { pick(n); $('err').textContent = ''; };
-    b.onkeydown = e => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); $('err').textContent = ''; pick((n + d + keys.length) % keys.length, true); } };
+    const b = el('button', 'key', el('span', 'tile', icon('key')), el('span', '', el('b', '', k.name), el('span', 'sub', k.vault + ' · ' + k.type.replace('ssh-', '') + ' · ', el('code', '', k.fp))), el('span', 'dot', icon('check')));
+    b.type = 'button'; b.setAttribute('role', 'radio');
+    b.onclick = () => { pick(n); clear(); };
+    b.onkeydown = e => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); clear(); pick((n + d + keys.length) % keys.length, true); } };
     return b;
   }));
   const at = keys.findIndex(k => k.key === old), gone = old && at < 0 && keys.length;
   pick(Math.max(0, at), had);
-  $('nokeys').hidden = keys.length > 0; $('err').textContent = '';
+  $('nokeys').hidden = keys.length > 0; clear();
   status(!keys.length ? 'There are no keys to choose right now. Unlock your password manager and check that its SSH agent is turned on.' : gone ? 'The key you chose is no longer available. Check the selection.' : keys.length === 1 ? '1 key found' : keys.length + ' keys found');
+  if (document.activeElement === $('server')) $('server').scrollIntoView({ block: 'nearest' }); // the list may have pushed it down
 }
 async function loadServers() {
   const s = await api.servers();
-  $('recent').replaceChildren(...s.slice(0, 6).map(x => { const b = document.createElement('button'); b.type = 'button'; b.textContent = x; b.onclick = () => { $('server').value = x; $('err').textContent = ''; }; return b; }));
+  $('recent').replaceChildren(...s.slice(0, 6).map(x => { const b = document.createElement('button'); b.type = 'button'; b.textContent = x; b.onclick = () => { $('server').value = x; $('server').focus(); clear(); }; return b; }));
+  $('recentbox').hidden = !s.length;
 }
-$('retry').onclick = loadKeys;
+$('retry').onclick = async () => { await loadKeys(); const a = document.activeElement; if (keys.length && (a === document.body || a === $('retry'))) pick(sel, true); }; // the button is gone now, but never take focus from another field
 $('paste').onclick = () => {
-  pasting = !pasting; $('err').textContent = ''; $('pastebox').hidden = !pasting; $('keys').hidden = pasting;
+  pasting = !pasting; clear(); $('pastebox').hidden = !pasting; $('keys').hidden = pasting;
   $('paste').textContent = pasting ? 'Choose from the list instead' : 'Paste a public key instead'; if (pasting) $('pub').focus();
 };
-$('server').oninput = $('pub').oninput = () => $('err').textContent = '';
+$('server').oninput = $('pub').oninput = () => clear();
 $('server').onkeydown = e => { if (e.key === 'Enter') $('go').click(); };
 $('go').onclick = async () => {
   if (running) return;
   const raw = pasting ? $('pub').value : keys[sel] ? keys[sel].key : '', c = await api.check($('server').value, raw);
-  if (!c.key && !pasting && loading) { $('err').textContent = 'Wait, the app is still looking for keys.'; return; }
-  if (!c.key) { (pasting ? $('pub') : $('keys').children[sel] || $('retry')).focus(); $('err').textContent = pasting ? 'That does not look like a public SSH key. It usually starts with ssh-ed25519 or ssh-rsa.' : 'Choose a key first.'; return; }
-  if (c.server) { $('err').textContent = c.server; $('server').focus(); return; }
+  if (!c.key && !pasting && loading) { fail($('nokeys'), 'Wait, the app is still looking for keys.'); return; }
+  if (!c.key) { (pasting ? $('pub') : $('keys').children[sel] || $('retry')).focus(); fail(pasting ? $('pub') : $('nokeys'), pasting ? 'That does not look like a public SSH key. It usually starts with ssh-ed25519 or ssh-rsa.' : keys.length ? 'Choose a key first.' : 'There is no key yet. Click Try again, or paste a public key.'); return; }
+  if (c.server) { fail($('server'), c.server); $('server').focus(); return; }
   if (running) return; running = true;
-  $('form').hidden = $('nav').hidden = true; $('work').hidden = false; $('steps').replaceChildren(); $('result').hidden = $('again').hidden = true; $('cancel').hidden = false;
+  $('form').hidden = $('nav').hidden = true; $('work').hidden = false; $('steps').replaceChildren(); $('route').className = 'going';
+  $('rkey').textContent = $('rkey').title = pasting || !keys[sel] ? 'Your key' : keys[sel].name; $('rserver').textContent = $('rserver').title = $('server').value.trim(); $('result').hidden = $('again').hidden = true; $('cancel').hidden = false;
   head('work');
   const r = await api.copy({ key: raw, server: $('server').value, setup: $('setup').checked, agent: pasting || !keys[sel] ? '' : keys[sel].agent });
-  running = false; $('ask').hidden = true; $('pw').value = '';
+  running = false; $('route').classList.remove('going'); $('cancel').classList.remove('primary'); if (!r.ok && !r.copied) $('route').className = 'broken'; $('ask').hidden = true; $('pw').value = '';
   for (const li of $('steps').querySelectorAll('.run')) { li.className = 'warn'; if (r.cancelled) li.lastChild.textContent = 'Login was not tested'; }
   if (r.cancelled && !r.copied) return back();
   if (r.cancelled) r.message = 'The key is on the server, but the login was not tested because you cancelled.';
@@ -56,7 +64,7 @@ $('go').onclick = async () => {
   $('det').hidden = !r.detail; $('det').open = false; $('dett').textContent = r.detail || '';
   $('again').textContent = r.ok ? 'Add another server' : 'Back'; $('rh').focus();
 };
-function back() { $('err').textContent = ''; $('work').hidden = true; $('form').hidden = $('nav').hidden = false; if (fixed) $('server').value = ''; fixed = false; loadServers(); $('server').focus(); }
+function back() { clear(); $('work').hidden = true; $('form').hidden = $('nav').hidden = false; if (fixed) $('server').value = ''; fixed = false; loadServers(); $('server').focus(); }
 $('again').onclick = back; $('cancel').onclick = () => api.cancel();
 const clip = (b, t) => { const o = b.textContent; let timer; return async () => { await api.clip($(t).textContent); b.textContent = $('said').textContent = 'Copied'; clearTimeout(timer); timer = setTimeout(() => { b.textContent = o; $('said').textContent = ''; }, 1200); }; };
 $('cmdc').onclick = clip($('cmdc'), 'cmdt'); $('detc').onclick = clip($('detc'), 'dett');
@@ -64,24 +72,30 @@ api.onStep((id, state, text) => {
   let li = document.getElementById('s-' + id);
   if (!li) { li = document.createElement('li'); li.id = 's-' + id; li.append(document.createElement('i'), document.createElement('span')); $('steps').append(li); }
   li.className = state; li.lastChild.textContent = text;
+  if (id === 'copy' && state === 'ok') $('route').className = 'there';
 });
 if (api.win) { document.body.classList.add('win'); $('addt').placeholder = $('saddt').placeholder = '\\\\.\\pipe\\…'; }
 let kind = '';
 api.onPrompt(p => {
   kind = p.kind; const host = kind === 'hostkey', odd = host && /different type/i.test(p.text);
+  // A changed server is the risky case, so Cancel becomes the main button
+  $('ask').classList.toggle('odd', odd); $('askok').classList.toggle('primary', !odd); $('cancel').classList.toggle('primary', odd);
   // The server decides what its own questions say, so they must not look like the app's words
   const name = (/^The authenticity of host '([^' ]+)/.exec(p.text) || [])[1] || $('server').value.trim();
   const who = (/^\((\S+@\S+)\) password:?\s*$/i.exec(p.text) || /^(\S+@\S+)'s password:/.exec(p.text) || [])[1], foreign = kind === 'server' && !who;
-  $('askh').textContent = odd ? 'Careful: the server looks different' : host ? 'Is this the right server?' : kind === 'passphrase' ? 'Enter the passphrase for the key' : foreign ? 'The server asks' : p.retry ? 'Wrong password. Try again' : 'Enter the server password';
+  $('askh').textContent = odd ? 'Careful: the server looks different' : host ? 'Is this the right server?' : kind === 'passphrase' ? (p.retry ? 'Wrong passphrase. Try again' : 'Enter the passphrase for the key') : foreign ? (p.retry ? 'The server asks again' : 'The server asks') : p.retry ? 'Wrong password. Try again' : 'Enter the server password';
   $('askp').textContent = odd ? 'Your computer knows ' + name + ' with a different key. Only continue if you know the server was changed. Otherwise, click Cancel and ask whoever runs it. The fingerprint is now:'
-    : host ? 'This is the first time you connect to ' + name + '. Check that the address is right. If you are not sure, compare the fingerprint with the one from whoever runs the server, or click Cancel. The server’s fingerprint:'
-    : foreign ? '“' + p.text.trim() + '” The server wrote this text. Never enter the password for your password manager here.' : who ? 'For ' + who + '. It is not saved.' : p.text.replace(/:\s*$/, '') + '. It is not saved.';
-  const f = host && /SHA256:\S+/.exec(p.text); $('fp').hidden = !host; $('fp').textContent = f ? f[0].replace(/\.$/, '') : p.text;
-  $('pw').hidden = host; $('pw').value = ''; $('askok').textContent = host ? 'Yes, continue' : foreign ? 'Send' : 'Log in'; $('ask').hidden = false; (host ? $('askh') : $('pw')).focus();
+    : host ? 'This is the first time you connect to ' + name + '. Check the address. If you are unsure, compare this fingerprint with the one from whoever runs the server.'
+    : foreign ? 'The server wrote the text below. Never enter the password for your password manager here.' : who ? 'For ' + who + '. It is not saved.' : p.text.replace(/:\s*$/, '') + '. It is not saved.';
+  const f = host && /SHA256:\S+/.exec(p.text); $('fp').hidden = !host && !foreign; $('fp').textContent = f ? f[0].replace(/\.$/, '') : host || foreign ? p.text.trim() : ''; // kept apart from the app's own words
+  $('pwbox').hidden = host; $('pw').value = ''; reveal(false); $('route').classList.remove('going'); $('askok').textContent = host ? 'Yes, continue' : foreign ? 'Send' : 'Log in'; $('ask').hidden = false; (host ? $('askh') : $('pw')).focus();
 });
-$('ask').onsubmit = e => { e.preventDefault(); if (kind !== 'hostkey' && !$('pw').value) return; api.answer(kind === 'hostkey' ? 'yes' : $('pw').value); $('pw').value = ''; $('ask').hidden = true; head('work'); };
+$('ask').onsubmit = e => { e.preventDefault(); if (kind !== 'hostkey' && !$('pw').value) return; api.answer(kind === 'hostkey' ? 'yes' : $('pw').value); $('pw').value = ''; $('ask').hidden = true; $('cancel').classList.remove('primary'); reveal(false); if (!$('route').classList.contains('there')) $('route').className = 'going'; head('work'); };
+function reveal(on) { $('pw').type = on ? 'text' : 'password'; $('show').textContent = on ? 'Hide' : 'Show'; $('show').setAttribute('aria-label', on ? 'Hide password' : 'Show password'); }
+$('show').onclick = () => { reveal($('pw').type === 'password'); $('pw').focus(); };
 async function check() {
-  $('recheck').disabled = true;
+  if ($('recheck').getAttribute('aria-disabled') === 'true') return;
+  $('recheck').setAttribute('aria-disabled', 'true'); // not disabled, or the keyboard focus would be lost
   if (!$('checks').children.length) { const li = document.createElement('li'); li.className = 'run'; li.append(document.createElement('i'), 'Looking for password managers…'); $('checks').append(li); }
   const r = await api.keys();
   $('none').hidden = r.vaults.length > 0;
@@ -92,11 +106,11 @@ async function check() {
     if (!v.keys && v.installed) { const o = document.createElement('button'); o.textContent = v.open || 'Open ' + v.name; o.onclick = () => api.openVault(v.id); d.append(o); }
     return li;
   }));
-  $('recheck').disabled = false;
+  $('recheck').setAttribute('aria-disabled', 'false');
   return r.keys.length > 0;
 }
-$('addopen').onclick = () => { $('addbox').hidden = !$('addbox').hidden; if (!$('addbox').hidden) { $('addbox').scrollIntoView({ block: 'end' }); $('addt').focus({ preventScroll: true }); } };
-$('addbox').onsubmit = async e => { e.preventDefault(); const m = await api.addAgent($('addt').value); $('adderr').textContent = m; if (!m) { $('addt').value = ''; $('addbox').hidden = true; check(); } };
+$('addopen').onclick = () => { $('addbox').hidden = !$('addbox').hidden; $('addopen').setAttribute('aria-expanded', !$('addbox').hidden); if (!$('addbox').hidden) { $('addbox').scrollIntoView({ block: 'end' }); $('addt').focus({ preventScroll: true }); } };
+$('addbox').onsubmit = async e => { e.preventDefault(); const m = await api.addAgent($('addt').value); $('adderr').textContent = m; if (!m) { $('addt').value = ''; $('addbox').hidden = true; $('addopen').setAttribute('aria-expanded', false); $('addopen').focus(); check(); } };
 $('setuphelp').onclick = () => { guide(); check(); };
 function guide() { if (running) return; $('form').hidden = $('work').hidden = $('settings').hidden = $('nav').hidden = true; $('guide').hidden = false; head('guide'); }
 function savedList(id, items, empty, kind) {
@@ -123,7 +137,7 @@ const chosen = () => [...document.querySelectorAll('#svaults input:checked')].ma
 function vaultNote() {
   const n = chosen().length;
   $('svnote').textContent = api.win ? 'Choose the ones you use, so the help fits them. Windows can only use one SSH agent at a time, so only turn it on in one.'
-    : n ? 'The app only gets keys from the ' + (n === 1 ? 'one you chose' : n + ' you chose') + ', plus agents it does not recognize. Clear all checkboxes to use them all.' : 'Choose one or more. Right now, the app gets keys from all of them.';
+    : n ? 'The app only gets keys from the ' + (n === 1 ? 'one you chose' : n + ' you chose') + ', plus agents it does not recognize. Clear all checkboxes to use them all.' : 'None selected, so the app gets keys from all of them. Select one or more to use only those.';
 }
 async function openSettings() {
   if (running || !$('settings').hidden) return;
@@ -137,7 +151,7 @@ const userOk = () => !$('suser').value.trim() || /^[A-Za-z0-9_][\w.-]*$/.test($(
 function userNote() { const ok = userOk(); $('snote').className = ok ? 'note' : 'bad'; $('suser').setAttribute('aria-invalid', !ok); $('snote').textContent = ok ? 'Used when you only enter the server’s address.' : 'A username can only have letters, numbers, periods, hyphens and _.'; }
 async function closeSettings() {
   if (!userOk()) return $('suser').focus();
-  await api.setSettings({ user: $('suser').value.trim() });
+  hint($('suser').value.trim()); await api.setSettings({ user: $('suser').value.trim() });
   $('settings').hidden = true;
   if (from === 'form') return leave();
   $(from).hidden = false; head(from); if (from === 'guide') check();
@@ -145,11 +159,15 @@ async function closeSettings() {
 $('opensettings').onclick = openSettings; api.onSettings(openSettings); $('sdone').onclick = closeSettings;
 $('suser').oninput = userNote; $('suser').onkeydown = e => { if (e.key === 'Enter') closeSettings(); };
 $('stheme').onchange = () => api.setSettings({ theme: $('stheme').value }); $('ssetup').onchange = () => { $('setup').checked = $('ssetup').checked; api.setSettings({ setup: $('ssetup').checked }); };
-$('sclear').onclick = async () => { drawSaved(await api.forget('server', null)); $('sservh').focus(); };
+let sure = false; const unsure = () => { sure = false; $('sclear').textContent = 'Forget all servers'; };
+$('sclear').onblur = () => { unsure(); $('said').textContent = ''; };
+$('sclear').onkeydown = e => { if (e.repeat) e.preventDefault(); }; // a held key or a double-click is not a second answer
+$('sclear').onclick = async e => { if (e.detail > 1) return; if (!sure) { sure = true; $('sclear').textContent = $('said').textContent = 'Click again to forget them all'; return; } unsure(); $('said').textContent = ''; drawSaved(await api.forget('server', null)); $('sservh').focus(); };
 $('saddbox').onsubmit = async e => { e.preventDefault(); const m = await api.addAgent($('saddt').value); $('sadderr').textContent = m; if (!m) { $('saddt').value = ''; drawSaved(await api.saved()); drawVaults(); } };
 $('choose').onclick = openSettings;
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === ',') { e.preventDefault(); openSettings(); } else if (e.key === 'Escape' && !$('settings').hidden) closeSettings(); });
-api.settings().then(s => { $('setup').checked = s.setup; if (s.user) $('server').placeholder = '192.168.1.10'; });
+api.settings().then(s => { $('setup').checked = s.setup; hint(s.user); });
+function hint(u) { $('server').placeholder = u ? '192.168.1.10' : 'root@192.168.1.10'; $('shint').textContent = u ? 'The address is enough. The username is ' + u + ' unless you write another.' : 'Your username, @ and the server’s address.'; }
 function leave() { try { localStorage.setItem('set', '1'); } catch {} $('guide').hidden = true; $('nav').hidden = $('form').hidden = false; loadKeys(); loadServers(); $('server').focus(); }
 $('help').onclick = () => { guide(); check(); }; $('recheck').onclick = check; $('next').onclick = leave;
 let seen = false; try { seen = localStorage.getItem('set'); } catch {}
