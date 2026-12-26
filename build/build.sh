@@ -1,0 +1,71 @@
+#!/bin/bash
+# Builds KeyCourier for Mac and Windows. Run on a Mac with Docker: build/build.sh all. See docs/BUILD.md.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"; OUT="${OUT:-$ROOT/out}"; N=KeyCourier; ID=local.patrick.keycourier
+mkdir -p "$OUT"; cd "$OUT"
+V="$(sed -n 's/.*"version":"\([0-9.]*\)".*/\1/p' "$ROOT/src/package.json")"
+EL="$(sed -n 's/.*"electron": "\([0-9.]*\)".*/\1/p' "$ROOT/package.json")"
+sources() { (cd "$ROOT" && find src package-lock.json build/icon.* build/extend.plist -type f ! -name .DS_Store | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256 | cut -c1-64); }
+# Never package an app that was built from other sources
+fresh() { [ "$(cat app/sources 2>/dev/null)" = "$(sources)" ] || { echo "The app in $OUT/app is missing or outdated. Run: build.sh apps" >&2; exit 1; }; }
+
+package() { # platform arch source extra...
+  local p=$1 a=$2 k=$3; shift 3
+  (cd "$ROOT" && run_logged npx electron-packager "$k" "$N" --platform="$p" --arch="$a" --electron-version="$EL" --asar --overwrite --out="$OUT/app" "$@")
+}
+run_logged() { "$@" > "$OUT/build.log" 2>&1 || { cat "$OUT/build.log" >&2; exit 1; }; }
+fuses() { (cd "$ROOT" && run_logged npx electron-fuses write --app "$1" RunAsNode=off EnableNodeOptionsEnvironmentVariable=off EnableNodeCliInspectArguments=off OnlyLoadAppFromAsar=on); }
+
+# Inside the Linux container: the apps and the Windows installer
+linux() {
+  rm -rf app source "$N.pkg" "$N.dmg" "$N-Setup.exe"; mkdir -p app source; cp -r "$ROOT/src" source/mac; cp -r "$ROOT/src" source/win
+  # Only the Windows version uses ssh2, so the Mac packager must not look for it
+  node -e 'const fs=require("fs"),f="source/mac/package.json",p=JSON.parse(fs.readFileSync(f));delete p.dependencies;fs.writeFileSync(f,JSON.stringify(p))'
+  mkdir source/win/node_modules; for m in ssh2 asn1 bcrypt-pbkdf safer-buffer tweetnacl; do cp -r "$ROOT/node_modules/$m" source/win/node_modules/; done
+  rm -rf source/win/node_modules/ssh2/{lib/protocol/crypto/build,test,examples,util,install.js} # the optional C modules are left out
+  node -e 'require("./source/win/node_modules/ssh2")'
+  for a in arm64 x64; do
+    package darwin $a "$OUT/source/mac" --icon="$ROOT/build/icon.icns" --app-bundle-id=$ID --extend-info="$ROOT/build/extend.plist" --darwin-dark-mode-support
+    cp "app/$N-darwin-$a"/LICENSE* "app/$N-darwin-$a/$N.app/Contents/Resources/"; fuses "$OUT/app/$N-darwin-$a/$N.app"
+  done
+  package win32 x64 "$OUT/source/win" --icon="$ROOT/build/icon.ico" --no-prune --win32metadata.CompanyName=Patrick --win32metadata.FileDescription="$N" --win32metadata.ProductName="$N"
+  fuses "$OUT/app/$N-win32-x64/$N.exe"
+  makensis -V2 -DV="$V" -DAPP="$OUT/app/$N-win32-x64" -DICON="$ROOT/build/icon.ico" "-XOutFile \"$OUT/$N-Setup.exe\"" "$ROOT/build/installer.nsi"
+  sources > app/sources
+}
+apps() {
+  docker build -q -t keycourier-build - <<< $'FROM node:22-bookworm\nRUN apt-get update && apt-get install -y --no-install-recommends nsis && rm -rf /var/lib/apt/lists/*' >/dev/null
+  docker run --rm -v "$ROOT":/repo:ro -v "$OUT":/out -v keycourier-electron:/root/.cache/electron -e OUT=/out keycourier-build bash -ec '
+    mkdir /w; cd /repo; tar --exclude=./.git --exclude=./node_modules --exclude=./out -cf - . | tar -xf - -C /w; cd /w
+    npm ci --ignore-scripts --no-audit --no-fund --loglevel=error; bash build/build.sh linux'
+}
+hash_of() { codesign -dvvv "$1" 2>&1 | grep ^CDHash=; }
+mac() {
+  fresh; rm -rf "$N.pkg"
+  # Work outside Documents: macOS tags files there, and codesign refuses the tags
+  local pkg; pkg="$(mktemp -d)"; mkdir "$pkg/parts"
+  for a in arm64 x64; do
+    local root="$pkg/$a" app="$pkg/$a/$N.app"; mkdir "$root"; ditto "app/$N-darwin-$a/$N.app" "$app"; xattr -cr "$app"
+    codesign --force --deep --sign - "$app" 2>/dev/null; codesign --verify --deep --strict "$app"
+    [ "$(defaults read "$app/Contents/Info" CFBundleShortVersionString)" = "$V" ]
+    pkgbuild --analyze --root "$root" "$pkg/$a.plist" >/dev/null; plutil -replace 0.BundleIsRelocatable -bool NO "$pkg/$a.plist"
+    pkgbuild --root "$root" --component-plist "$pkg/$a.plist" --identifier "$ID.$a" --version "$V" --install-location /Applications --ownership recommended "$pkg/parts/$a.pkg" >/dev/null
+  done
+  sed -e "s/@V@/$V/g" -e "s/@ID@/$ID/g" -e "s/@N@/$N/g" "$ROOT/build/pkg/distribution.xml" > "$pkg/distribution.xml"
+  productbuild --distribution "$pkg/distribution.xml" --resources "$ROOT/build/pkg" --package-path "$pkg/parts" "$pkg/done.pkg" >/dev/null
+  # The package must hold exactly the two signed apps
+  pkgutil --expand-full "$pkg/done.pkg" "$pkg/check"
+  for a in arm64 x64; do
+    codesign --verify --deep --strict "$pkg/check/$a.pkg/Payload/$N.app" # the signature covers every file in the app
+    [ "$(hash_of "$pkg/check/$a.pkg/Payload/$N.app")" = "$(hash_of "$pkg/$a/$N.app")" ]
+  done
+  mv "$pkg/done.pkg" "$N.pkg"; rm -rf "$pkg"
+}
+dmg() {
+  fresh; [ -f "$N.pkg" ] || { echo "Run build.sh mac first" >&2; exit 1; }
+  rm -rf disk "$N.dmg"; mkdir disk; cp "$N.pkg" disk/; cp "$ROOT/docs/Read me first Mac.html" "disk/Read me first.html"
+  hdiutil create -quiet -volname "$N" -srcfolder disk -fs HFS+ -format UDZO "$N.dmg"; hdiutil verify -quiet "$N.dmg"; rm -rf disk
+}
+sums() { shasum -a 256 "$N.dmg" "$N-Setup.exe" > SHA256SUMS.txt; ls -lh "$N.dmg" "$N-Setup.exe" SHA256SUMS.txt; }
+all() { apps; mac; dmg; sums; }
+"${1:-all}"

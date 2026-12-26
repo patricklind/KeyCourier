@@ -1,20 +1,26 @@
 # KeyCourier
 
-Appen **SSH til server** lægger din offentlige SSH-nøgle fra din password-app på en server, så du kan logge ind uden adgangskode. Den private nøgle bliver i password-appen.
+**KeyCourier** puts your public SSH key from your password manager on a server, so you can log in without a password. The private key stays in the password manager.
 
-- **Mac:** macOS 13 eller nyere, Apple-chip og Intel
-- **Windows:** 64-bit Windows 10 eller 11
-- **Password-apps:** 1Password, Bitwarden, KeePassXC, Proton Pass, Keeper og Strongbox (kun Mac)
-- **Servere:** Linux og andre Unix-systemer
+**[Download the latest version](https://github.com/patricklind/KeyCourier/releases/latest)**
 
-## Mapper
+- **Mac:** macOS 13 or later, Apple silicon and Intel
+- **Windows:** 64-bit Windows 10 or 11
+- **Password managers:** 1Password, Bitwarden, KeePassXC, Proton Pass, Keeper and Strongbox (Mac only)
+- **Servers:** Linux and other Unix systems
 
-- `src/` appen (Electron)
-- `test/` test
-- `byg/` installere til Mac og Windows
-- `docs/` vejledninger til brugere og [sådan bygger du](docs/BYG.md)
+## Folders
 
-## Kendte begrænsninger
+- `src/` the app (Electron)
+- `test/` tests
+- `build/` scripts that build the installers. The finished files end up in `out/`, which is not in Git
+- `docs/` user guides and [how to build](docs/BUILD.md)
 
-- Installerne er ikke godkendt af Apple eller Microsoft, så begge systemer advarer.
-- Windows-udgaven kan ikke bruge ProxyJump.
+## Earlier name
+
+The app used to be called SSH til server. KeyCourier copies your saved servers and settings the first time it opens. The Windows installer removes the old app. On a Mac, delete **SSH til server** from Applications yourself.
+
+## Known limitations
+
+- The installers are not approved by Apple or Microsoft, so both systems show a warning.
+- The Windows version does not support ProxyJump or host certificates.

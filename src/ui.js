@@ -1,24 +1,28 @@
 const $ = id => document.getElementById(id);
-let keys = [], sel = -1, pasting = false, running = false, fixed = false;
+let keys = [], sel = -1, loadNo = 0, loading = false, from = 'form', pasting = false, running = false, fixed = false;
 function pick(n, focus) {
   sel = n;
   [...$('keys').children].forEach((b, i) => { b.setAttribute('aria-checked', i === n); b.tabIndex = i === n ? 0 : -1; if (i === n && focus) b.focus(); });
 }
 const head = id => $(id).querySelector('h1').focus();
+const status = t => { if ($('keystatus').textContent !== t) $('keystatus').textContent = t; };
 async function loadKeys() {
-  $('loading').hidden = false; $('nokeys').hidden = true;
-  $('retry').disabled = true;
-  const old = keys[sel] && keys[sel].key, r = await api.keys();
-  $('retry').disabled = false; $('loading').hidden = true; keys = r.keys;
+  const my = ++loadNo; loading = true; status('Looking for keys…');
+  const r = await api.keys(); if (my !== loadNo) return; // a newer load is running
+  // Read the choice after waiting, so a key picked meanwhile is kept
+  const old = keys[sel] && keys[sel].key, had = $('keys').contains(document.activeElement);
+  loading = false; keys = r.keys;
   $('keys').replaceChildren(...keys.map((k, n) => {
     const b = document.createElement('button'), t = document.createElement('b'), f = document.createElement('span');
     b.className = 'key'; b.type = 'button'; b.setAttribute('role', 'radio'); t.textContent = k.name; f.textContent = k.type.replace('ssh-', '') + '  ' + k.fp; const v = document.createElement('em'); v.textContent = k.vault; b.append(v, t, f);
-    b.onclick = () => pick(n);
-    b.onkeydown = e => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); pick((n + d + keys.length) % keys.length, true); } };
+    b.onclick = () => { pick(n); $('err').textContent = ''; };
+    b.onkeydown = e => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); $('err').textContent = ''; pick((n + d + keys.length) % keys.length, true); } };
     return b;
   }));
-  pick(Math.max(0, keys.findIndex(k => k.key === old)));
-  $('nokeys').hidden = keys.length > 0; $('why').textContent = 'Der er ingen nøgler at vælge lige nu. Lås din password-app op, og tjek, at dens SSH-agent er slået til.';
+  const at = keys.findIndex(k => k.key === old), gone = old && at < 0 && keys.length;
+  pick(Math.max(0, at), had);
+  $('nokeys').hidden = keys.length > 0; $('err').textContent = '';
+  status(!keys.length ? 'There are no keys to choose right now. Unlock your password manager and check that its SSH agent is turned on.' : gone ? 'The key you chose is no longer available. Check the selection.' : keys.length === 1 ? '1 key found' : keys.length + ' keys found');
 }
 async function loadServers() {
   const s = await api.servers();
@@ -26,33 +30,35 @@ async function loadServers() {
 }
 $('retry').onclick = loadKeys;
 $('paste').onclick = () => {
-  pasting = !pasting; $('pastebox').hidden = !pasting; $('keys').hidden = pasting;
-  $('paste').textContent = pasting ? 'Vælg fra listen i stedet' : 'Indsæt en offentlig nøgle selv'; if (pasting) $('pub').focus();
+  pasting = !pasting; $('err').textContent = ''; $('pastebox').hidden = !pasting; $('keys').hidden = pasting;
+  $('paste').textContent = pasting ? 'Choose from the list instead' : 'Paste a public key instead'; if (pasting) $('pub').focus();
 };
 $('server').oninput = $('pub').oninput = () => $('err').textContent = '';
 $('server').onkeydown = e => { if (e.key === 'Enter') $('go').click(); };
 $('go').onclick = async () => {
   if (running) return;
   const raw = pasting ? $('pub').value : keys[sel] ? keys[sel].key : '', c = await api.check($('server').value, raw);
-  if (!c.key) { (pasting ? $('pub') : $('server')).focus(); $('err').textContent = pasting ? 'Det ligner ikke en offentlig SSH-nøgle. Den starter typisk med ssh-ed25519 eller ssh-rsa.' : 'Vælg først en nøgle.'; return; }
+  if (!c.key && !pasting && loading) { $('err').textContent = 'Wait, the app is still looking for keys.'; return; }
+  if (!c.key) { (pasting ? $('pub') : $('keys').children[sel] || $('retry')).focus(); $('err').textContent = pasting ? 'That does not look like a public SSH key. It usually starts with ssh-ed25519 or ssh-rsa.' : 'Choose a key first.'; return; }
   if (c.server) { $('err').textContent = c.server; $('server').focus(); return; }
   if (running) return; running = true;
   $('form').hidden = $('nav').hidden = true; $('work').hidden = false; $('steps').replaceChildren(); $('result').hidden = $('again').hidden = true; $('cancel').hidden = false;
   head('work');
   const r = await api.copy({ key: raw, server: $('server').value, setup: $('setup').checked, agent: pasting || !keys[sel] ? '' : keys[sel].agent });
   running = false; $('ask').hidden = true; $('pw').value = '';
+  for (const li of $('steps').querySelectorAll('.run')) { li.className = 'warn'; if (r.cancelled) li.lastChild.textContent = 'Login was not tested'; }
   if (r.cancelled && !r.copied) return back();
-  if (r.cancelled) r.message = 'Nøglen ligger på serveren, men login er ikke testet, fordi du annullerede.';
+  if (r.cancelled) r.message = 'The key is on the server, but the login was not tested because you cancelled.';
   $('cancel').hidden = true; $('result').hidden = false; $('again').hidden = false; fixed = r.ok;
-  $('rh').textContent = r.ok ? 'Færdig' : r.copied ? 'Næsten færdig' : 'Det lykkedes ikke';
-  $('rp').textContent = r.command ? 'Du kan nu logge ind i Terminal med:' : r.message;
+  $('rh').textContent = r.ok ? 'Done' : r.copied ? 'Almost done' : 'That did not work';
+  $('rp').textContent = r.command ? 'You can now log in from Terminal with:' : r.message;
   $('cmd').hidden = !r.command; $('cmdt').textContent = r.command || '';
   $('det').hidden = !r.detail; $('det').open = false; $('dett').textContent = r.detail || '';
-  $('again').textContent = r.ok ? 'Tag en server mere' : 'Tilbage'; $('rh').focus();
+  $('again').textContent = r.ok ? 'Add another server' : 'Back'; $('rh').focus();
 };
 function back() { $('err').textContent = ''; $('work').hidden = true; $('form').hidden = $('nav').hidden = false; if (fixed) $('server').value = ''; fixed = false; loadServers(); $('server').focus(); }
 $('again').onclick = back; $('cancel').onclick = () => api.cancel();
-const clip = (b, t) => async () => { const o = b.textContent; await api.clip($(t).textContent); b.textContent = 'Kopieret'; setTimeout(() => b.textContent = o, 1200); };
+const clip = (b, t) => { const o = b.textContent; let timer; return async () => { await api.clip($(t).textContent); b.textContent = $('said').textContent = 'Copied'; clearTimeout(timer); timer = setTimeout(() => { b.textContent = o; $('said').textContent = ''; }, 1200); }; };
 $('cmdc').onclick = clip($('cmdc'), 'cmdt'); $('detc').onclick = clip($('detc'), 'dett');
 api.onStep((id, state, text) => {
   let li = document.getElementById('s-' + id);
@@ -63,23 +69,27 @@ if (api.win) { document.body.classList.add('win'); $('addt').placeholder = $('sa
 let kind = '';
 api.onPrompt(p => {
   kind = p.kind; const host = kind === 'hostkey', odd = host && /different type/i.test(p.text);
-  $('askh').textContent = odd ? 'Pas på: serveren ser anderledes ud' : host ? 'Er det den rigtige server?' : p.retry ? 'Forkert adgangskode. Prøv igen' : /passphrase/i.test(p.text) ? 'Skriv kodeordet til nøglen' : 'Skriv adgangskoden til serveren';
-  $('askp').textContent = odd ? 'Din computer kender serveren med en anden nøgle. Fortsæt kun, hvis du ved, at serveren er ændret. Klik ellers Annuller, og spørg den, der står for serveren. Fingeraftrykket er nu:'
-    : host ? 'Det er første gang, du forbinder til ' + $('server').value.trim() + '. Tjek, at adressen er rigtig. Er du i tvivl, så sammenlign fingeraftrykket med det, den ansvarlige for serveren oplyser, eller klik Annuller. Serverens fingeraftryk:' : p.text.replace(/:\s*$/, '') + '. Den bliver ikke gemt.';
+  // The server decides what its own questions say, so they must not look like the app's words
+  const name = (/^The authenticity of host '([^' ]+)/.exec(p.text) || [])[1] || $('server').value.trim();
+  const who = (/^\((\S+@\S+)\) password:?\s*$/i.exec(p.text) || /^(\S+@\S+)'s password:/.exec(p.text) || [])[1], foreign = kind === 'server' && !who;
+  $('askh').textContent = odd ? 'Careful: the server looks different' : host ? 'Is this the right server?' : kind === 'passphrase' ? 'Enter the passphrase for the key' : foreign ? 'The server asks' : p.retry ? 'Wrong password. Try again' : 'Enter the server password';
+  $('askp').textContent = odd ? 'Your computer knows ' + name + ' with a different key. Only continue if you know the server was changed. Otherwise, click Cancel and ask whoever runs it. The fingerprint is now:'
+    : host ? 'This is the first time you connect to ' + name + '. Check that the address is right. If you are not sure, compare the fingerprint with the one from whoever runs the server, or click Cancel. The server’s fingerprint:'
+    : foreign ? '“' + p.text.trim() + '” The server wrote this text. Never enter the password for your password manager here.' : who ? 'For ' + who + '. It is not saved.' : p.text.replace(/:\s*$/, '') + '. It is not saved.';
   const f = host && /SHA256:\S+/.exec(p.text); $('fp').hidden = !host; $('fp').textContent = f ? f[0].replace(/\.$/, '') : p.text;
-  $('pw').hidden = host; $('pw').value = ''; $('askok').textContent = host ? 'Ja, fortsæt' : 'Log ind'; $('ask').hidden = false; (host ? $('askh') : $('pw')).focus();
+  $('pw').hidden = host; $('pw').value = ''; $('askok').textContent = host ? 'Yes, continue' : foreign ? 'Send' : 'Log in'; $('ask').hidden = false; (host ? $('askh') : $('pw')).focus();
 });
 $('ask').onsubmit = e => { e.preventDefault(); if (kind !== 'hostkey' && !$('pw').value) return; api.answer(kind === 'hostkey' ? 'yes' : $('pw').value); $('pw').value = ''; $('ask').hidden = true; head('work'); };
 async function check() {
   $('recheck').disabled = true;
-  if (!$('checks').children.length) { const li = document.createElement('li'); li.className = 'run'; li.append(document.createElement('i'), 'Leder efter password-apps …'); $('checks').append(li); }
+  if (!$('checks').children.length) { const li = document.createElement('li'); li.className = 'run'; li.append(document.createElement('i'), 'Looking for password managers…'); $('checks').append(li); }
   const r = await api.keys();
   $('none').hidden = r.vaults.length > 0;
   $('checks').replaceChildren(...r.vaults.map(v => {
     const li = document.createElement('li'), d = document.createElement('div'), b = document.createElement('b'), p = document.createElement('p');
     li.className = v.keys ? 'ok' : 'warn'; b.textContent = v.name; d.append(b, p); li.append(document.createElement('i'), d);
-    p.textContent = v.keys ? (v.keys === 1 ? '1 nøgle klar' : v.keys + ' nøgler klar') : v.agent && !['system', 'win'].includes(v.id) ? 'Agenten er slået til, men deler ingen nøgler. Lås appen op, og tjek, at der ligger en SSH-nøgle i den.' : v.hint;
-    if (!v.keys && v.installed) { const o = document.createElement('button'); o.textContent = v.open || 'Åbn ' + v.name; o.onclick = () => api.openVault(v.id); d.append(o); }
+    p.textContent = v.keys ? (v.keys === 1 ? '1 key ready' : v.keys + ' keys ready') : v.agent && !['system', 'win'].includes(v.id) ? 'The agent is on but shares no keys. Unlock the app and check that it holds an SSH key.' : v.hint;
+    if (!v.keys && v.installed) { const o = document.createElement('button'); o.textContent = v.open || 'Open ' + v.name; o.onclick = () => api.openVault(v.id); d.append(o); }
     return li;
   }));
   $('recheck').disabled = false;
@@ -93,17 +103,17 @@ function savedList(id, items, empty, kind) {
   $(id).replaceChildren(...(items.length ? items : [null]).map(x => {
     const li = document.createElement('li'), t = document.createElement('span'); t.textContent = x === null ? empty : x; li.append(t);
     if (x === null) li.className = 'empty';
-    else { const b = document.createElement('button'); b.textContent = 'Glem'; b.setAttribute('aria-label', 'Glem ' + x); b.onclick = async () => { const n = [...$(id).children].indexOf(li); drawSaved(await api.forget(kind, x)); const l = $(id).querySelectorAll('button'); (l[Math.min(n, l.length - 1)] || $(kind === 'agent' ? 'sagenth' : 'sservh')).focus(); }; li.append(b); }
+    else { const b = document.createElement('button'); b.textContent = 'Forget'; b.setAttribute('aria-label', 'Forget ' + x); b.onclick = async () => { const n = [...$(id).children].indexOf(li); drawSaved(await api.forget(kind, x)); const l = $(id).querySelectorAll('button'); (l[Math.min(n, l.length - 1)] || $(kind === 'agent' ? 'sagenth' : 'sservh')).focus(); }; li.append(b); }
     return li;
   }));
 }
-function drawSaved(s) { savedList('sservers', s.servers, 'Ingen endnu', 'server'); savedList('sagents', s.agents, 'Ingen. Appen finder selv de fleste.', 'agent'); $('sclear').hidden = !s.servers.length; }
+function drawSaved(s) { savedList('sservers', s.servers, 'None yet', 'server'); savedList('sagents', s.agents, 'None. The app finds most of them itself.', 'agent'); $('sclear').hidden = !s.servers.length; }
 async function drawVaults() {
   const l = await api.vaultChoices();
   $('svaults').replaceChildren(...l.map(v => {
     const la = document.createElement('label'), c = document.createElement('input'), n = document.createElement('span');
     c.type = 'checkbox'; c.value = v.id; c.checked = v.on; n.textContent = v.name; la.append(c, n);
-    if (v.found) { const f = document.createElement('small'); f.textContent = 'Fundet'; la.append(f); }
+    if (v.found) { const f = document.createElement('small'); f.textContent = 'Found'; la.append(f); }
     c.onchange = async () => { vaultNote(); await api.setSettings({ vaults: chosen() }); };
     return la;
   }));
@@ -112,26 +122,29 @@ async function drawVaults() {
 const chosen = () => [...document.querySelectorAll('#svaults input:checked')].map(c => c.value);
 function vaultNote() {
   const n = chosen().length;
-  $('svnote').textContent = api.win ? 'Vælg dem, du bruger, så passer hjælpen til dem. Windows kan kun bruge én SSH-agent ad gangen, så hav den kun slået til i én.'
-    : n ? 'Appen henter kun nøgler fra ' + (n === 1 ? 'den valgte' : 'de ' + n + ' valgte') + (n ? '. Fjern alle flueben for at bruge dem alle.' : '') : 'Vælg en eller flere. Lige nu henter appen nøgler fra dem alle.';
+  $('svnote').textContent = api.win ? 'Choose the ones you use, so the help fits them. Windows can only use one SSH agent at a time, so only turn it on in one.'
+    : n ? 'The app only gets keys from the ' + (n === 1 ? 'one you chose' : n + ' you chose') + ', plus agents it does not recognize. Clear all checkboxes to use them all.' : 'Choose one or more. Right now, the app gets keys from all of them.';
 }
 async function openSettings() {
   if (running || !$('settings').hidden) return;
   const s = await api.settings(); if (running) return;
   $('suser').value = s.user; $('stheme').value = s.theme; $('ssetup').checked = s.setup; $('sversion').textContent = 'Version ' + s.version;
   $('saddt').value = $('sadderr').textContent = ''; drawSaved(await api.saved()); await drawVaults(); userNote();
+  from = ['guide', 'work'].find(id => !$(id).hidden) || 'form'; // go back there afterwards
   $('form').hidden = $('work').hidden = $('guide').hidden = $('nav').hidden = true; $('settings').hidden = false; $('settings').scrollTop = 0; head('settings');
 }
 const userOk = () => !$('suser').value.trim() || /^[A-Za-z0-9_][\w.-]*$/.test($('suser').value.trim());
-function userNote() { const ok = userOk(); $('snote').className = ok ? 'note' : 'bad'; $('suser').setAttribute('aria-invalid', !ok); $('snote').textContent = ok ? 'Bruges, når du kun skriver serverens adresse.' : 'Et brugernavn må kun have bogstaver, tal, punktum, bindestreg og _.'; }
+function userNote() { const ok = userOk(); $('snote').className = ok ? 'note' : 'bad'; $('suser').setAttribute('aria-invalid', !ok); $('snote').textContent = ok ? 'Used when you only enter the server’s address.' : 'A username can only have letters, numbers, periods, hyphens and _.'; }
 async function closeSettings() {
   if (!userOk()) return $('suser').focus();
-  const s = await api.setSettings({ user: $('suser').value.trim() });
-  $('setup').checked = s.setup; $('settings').hidden = true; leave();
+  await api.setSettings({ user: $('suser').value.trim() });
+  $('settings').hidden = true;
+  if (from === 'form') return leave();
+  $(from).hidden = false; head(from); if (from === 'guide') check();
 }
 $('opensettings').onclick = openSettings; api.onSettings(openSettings); $('sdone').onclick = closeSettings;
 $('suser').oninput = userNote; $('suser').onkeydown = e => { if (e.key === 'Enter') closeSettings(); };
-$('stheme').onchange = () => api.setSettings({ theme: $('stheme').value }); $('ssetup').onchange = () => api.setSettings({ setup: $('ssetup').checked });
+$('stheme').onchange = () => api.setSettings({ theme: $('stheme').value }); $('ssetup').onchange = () => { $('setup').checked = $('ssetup').checked; api.setSettings({ setup: $('ssetup').checked }); };
 $('sclear').onclick = async () => { drawSaved(await api.forget('server', null)); $('sservh').focus(); };
 $('saddbox').onsubmit = async e => { e.preventDefault(); const m = await api.addAgent($('saddt').value); $('sadderr').textContent = m; if (!m) { $('saddt').value = ''; drawSaved(await api.saved()); drawVaults(); } };
 $('choose').onclick = openSettings;

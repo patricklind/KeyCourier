@@ -1,1 +1,1 @@
-{"name":"ssh-til-server","productName":"SSH til server","version":"3.6.0","main":"main.js","description":"Lægger din offentlige SSH-nøgle på en server","author":"Patrick","dependencies":{"ssh2":"2.0.0"}}
+{"name":"keycourier","productName":"KeyCourier","version":"3.6.0","main":"main.js","description":"Puts your public SSH key on a server","author":"Patrick","dependencies":{"ssh2":"2.0.0"}}

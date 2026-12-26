@@ -1,23 +1,23 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Install SSH til server</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Install KeyCourier</title>
 <style>:root{color-scheme:light dark}body{font:16px/1.55 -apple-system,system-ui,sans-serif;max-width:620px;margin:40px auto;padding:0 20px}h1{font-size:28px;line-height:1.2;margin:0 0 8px}h2{font-size:19px;margin:32px 0 8px}li{margin:6px 0}</style></head><body>
-<h1>Install SSH til server</h1>
-<p>This app puts your public SSH key from your password manager on a server, so you can log in without a password. The private key stays in the password manager. The app is in Danish, so this guide gives the Danish button names with a translation.</p>
+<h1>Install KeyCourier</h1>
+<p>This app puts your public SSH key from your password manager on a server, so you can log in without a password. The private key stays in the password manager.</p>
 <h2>What you need</h2>
 <ul><li>A Mac with macOS 13 or later, Apple silicon or Intel</li><li>One of these password managers on your Mac: 1Password, Bitwarden, KeePassXC, Proton Pass, Keeper or Strongbox</li><li>An SSH key stored in the password manager</li><li>The server’s address, your username and your password</li></ul>
 <p>The server must run Linux or another Unix system. Windows and Cisco are not supported.</p>
 <h2>Install the app</h2>
-<ol><li>Open <b>SSH til server.dmg</b>, then double-click <b>SSH til server.pkg</b>.</li>
+<ol><li>Open <b>KeyCourier.dmg</b>, then double-click <b>KeyCourier.pkg</b>.</li>
 <li>macOS warns that it can’t check the file, because it is not approved by Apple. Close the warning without moving the file to the Trash.</li>
 <li>If you got the file directly from someone you trust, open <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>. If you are in doubt, stop here and ask the sender.</li>
 <li>Follow the installer. It asks for your Mac password.</li>
-<li>When you are done, eject the <b>SSH til server</b> disk in Finder. You can then delete the .dmg file.</li></ol>
+<li>When you are done, eject the <b>KeyCourier</b> disk in Finder. You can then delete the .dmg file.</li></ol>
 <p>On a work computer, your IT department may have blocked this. In that case, they need to install the app.</p>
 <h2>Turn on the SSH agent in your password manager</h2>
 <ul><li><b>1Password:</b> Settings → Developer. The key must be in your private vault.</li><li><b>Bitwarden:</b> Settings → Enable SSH agent.</li><li><b>KeePassXC:</b> Tools → Settings → SSH Agent. Also set the key itself to be added to the agent when the database is unlocked.</li><li><b>Proton Pass:</b> Settings → General. Requires a paid plan other than Essentials.</li><li><b>Keeper:</b> Settings → Developer.</li><li><b>Strongbox:</b> App Preferences → SSH Agent. Requires Pro and a KeePass 2.x database.</li></ul>
-<p>Proton Pass and Keeper show a command when you turn on the agent. If the app doesn’t find your key, go to the start page (click <b>Hjælp</b> (Help) if you have left it), click <b>Tilføj en SSH-agent selv</b> (Add an SSH agent yourself), and paste the command.</p>
+<p>Proton Pass and Keeper show a command when you turn on the agent. If the app doesn’t find your key, go to the start page (click <b>Help</b> if you have left it), click <b>Add an SSH agent yourself</b>, and paste the command.</p>
 <h2>Use the app</h2>
-<ol><li>Open <b>SSH til server</b> in Applications. The start page shows whether anything is missing. Click <b>Videre</b> (Continue).</li><li>If macOS asks for access to the local network or data from other apps, allow it.</li><li>Choose a key and type the server, for example root@192.168.1.10.</li><li>Click <b>Læg nøglen på serveren</b> (Put the key on the server), and enter your server password if asked.</li></ol>
-<p>For a new server, the app shows a fingerprint. Click <b>Ja, fortsæt</b> (Yes, continue) only if you are sure it is the right server.</p>
+<ol><li>Open <b>KeyCourier</b> in Applications. The first time, a start page shows whether anything is missing. Click <b>Continue</b>. To see that page again later, click <b>Help</b>.</li><li>If macOS asks for access to the local network or data from other apps, allow it.</li><li>Choose a key and type the server, for example root@192.168.1.10.</li><li>Click <b>Put the key on the server</b>, and enter your server password if asked.</li></ol>
+<p>For a new server, the app shows a fingerprint. Click <b>Yes, continue</b> only if you are sure it is the right server.</p>
 <h2>Good to know</h2>
-<ul><li>Open <b>Indstillinger</b> (Settings) to choose one or more password managers. The app then only gets keys from those. You can also set a default username, choose light or dark mode, and remove saved servers.</li><li>The checkbox <b>Brug nøglen automatisk i Terminal</b> (Use the key automatically in Terminal) adds the server to ~/.ssh/config. The app saves a copy of the file first. If you clear it, Terminal does not use the key unless you set that up yourself.</li><li>The app does not save your passwords.</li><li>To remove the app, drag it from Applications to the Trash. Keys on your servers and your SSH settings stay as they are.</li></ul>
+<ul><li>KeyCourier used to be called <b>SSH til server</b>. Your saved servers are copied over the first time you open KeyCourier. If you have the old app, drag it from Applications to the Trash.</li><li>Open <b>Settings</b> to choose one or more password managers. The app then only gets keys from those, plus any SSH agent it does not recognize. You can also set a default username, choose light or dark mode, and remove saved servers.</li><li>The checkbox <b>Use the key automatically in Terminal</b> adds the server to ~/.ssh/config. The app saves a copy of the file first. If you clear it, Terminal does not use the key unless you set that up yourself.</li><li>The app does not save your passwords.</li><li>To remove the app, drag it from Applications to the Trash. Keys on your servers, saved servers and your SSH settings stay as they are. To delete the saved servers too, delete the folder ~/Library/Application Support/KeyCourier.</li></ul>
 </body></html>
