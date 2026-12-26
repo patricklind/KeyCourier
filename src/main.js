@@ -3,17 +3,17 @@ const { execFile } = require('child_process');
 const path = require('path');
 const lib = require('./lib');
 const WIN = process.platform === 'win32';
-app.commandLine.appendSwitch('use-mock-keychain'); // appen gemmer intet hemmeligt
+app.commandLine.appendSwitch('use-mock-keychain'); // the app stores nothing secret
 let win, job = null, answer = null;
 const send = (c, ...a) => { if (win && !win.isDestroyed()) win.webContents.send(c, ...a); };
 function open() {
-  const room = screen.getPrimaryDisplay().workAreaSize.height - 40; // små bærbare skærme
-  win = new BrowserWindow({ width: 460, height: Math.min(730, room), minWidth: 400, minHeight: 420, title: 'SSH til server', useContentSize: true, ...(WIN ? { autoHideMenuBar: true } : { titleBarStyle: 'hiddenInset' }), show: false, fullscreenable: false,
+  const room = screen.getPrimaryDisplay().workAreaSize.height - 40; // small laptop screens
+  win = new BrowserWindow({ width: 460, height: Math.min(730, room), minWidth: 400, minHeight: 420, title: 'KeyCourier', useContentSize: true, ...(WIN ? { autoHideMenuBar: true } : { titleBarStyle: 'hiddenInset' }), show: false, fullscreenable: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
-  win.webContents.on('context-menu', (_, p) => { if (p.isEditable) Menu.buildFromTemplate([{ role: 'cut', label: 'Klip' }, { role: 'copy', label: 'Kopiér' }, { role: 'paste', label: 'Sæt ind' }]).popup({ window: win }); });
-  if (WIN) win.webContents.on('before-input-event', (e, i) => { // ingen menulinje i Windows, så zoom klares her
+  win.webContents.on('context-menu', (_, p) => { if (p.isEditable) Menu.buildFromTemplate([{ role: 'cut', label: 'Cut' }, { role: 'copy', label: 'Copy' }, { role: 'paste', label: 'Paste' }]).popup({ window: win }); });
+  if (WIN) win.webContents.on('before-input-event', (e, i) => { // no menu bar on Windows, so zoom is handled here
     if (i.type !== 'keyDown' || !i.control || i.alt) return;
     const z = win.webContents.getZoomLevel(), n = i.key === '+' || i.key === '=' ? z + 0.5 : i.key === '-' ? z - 0.5 : i.key === '0' ? 0 : null;
     if (n !== null) { e.preventDefault(); win.webContents.setZoomLevel(Math.max(-2, Math.min(5, n))); }
@@ -41,10 +41,10 @@ ipcMain.handle('clip', (_, t) => clipboard.writeText(String(t)));
 ipcMain.on('answer', (_, a) => { const f = answer; answer = null; if (f) f(a); });
 ipcMain.on('cancel', () => { if (job) job.cancel(); if (answer) { answer(null); answer = null; } });
 ipcMain.handle('copy', async (_, req) => {
-  if (job) return { ok: false, message: 'Appen er allerede i gang.' };
+  if (job) return { ok: false, message: 'The app is already working.' };
   job = new lib.Job(p => new Promise(r => { answer = r; send('prompt', p); }));
   try { return await lib.copyKey(job, req, (...a) => send('step', ...a)); }
-  catch (e) { return { ok: false, message: 'Der skete en uventet fejl i appen.', detail: String(e.stack || e) }; }
+  catch (e) { return { ok: false, message: 'An unexpected error occurred in the app.', detail: String(e.stack || e) }; }
   finally { job = null; answer = null; }
 });
 app.whenReady().then(() => {
@@ -52,9 +52,9 @@ app.whenReady().then(() => {
   nativeTheme.themeSource = lib.getSettings().theme;
   if (WIN) Menu.setApplicationMenu(null);
   else Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'SSH til server', submenu: [{ role: 'about', label: 'Om SSH til server' }, { type: 'separator' }, { label: 'Indstillinger …', accelerator: 'Cmd+,', click: () => { front(); send('openSettings'); } }, { type: 'separator' }, { role: 'hide', label: 'Skjul' }, { role: 'hideOthers', label: 'Skjul andre' }, { type: 'separator' }, { role: 'quit', label: 'Afslut' }] },
-    { label: 'Rediger', submenu: [{ role: 'undo', label: 'Fortryd' }, { role: 'redo', label: 'Gentag' }, { type: 'separator' }, { role: 'cut', label: 'Klip' }, { role: 'copy', label: 'Kopiér' }, { role: 'paste', label: 'Sæt ind' }, { role: 'selectAll', label: 'Vælg alt' }] },
-    { label: 'Vis', submenu: [{ role: 'zoomIn', label: 'Zoom ind' }, { role: 'zoomOut', label: 'Zoom ud' }, { role: 'resetZoom', label: 'Normal størrelse' }] },
-    { label: 'Vindue', submenu: [{ role: 'minimize', label: 'Minimer' }, { role: 'close', label: 'Luk' }] }]));
+    { label: 'KeyCourier', submenu: [{ role: 'about', label: 'About KeyCourier' }, { type: 'separator' }, { label: 'Settings…', accelerator: 'Cmd+,', click: () => { front(); send('openSettings'); } }, { type: 'separator' }, { role: 'hide', label: 'Hide' }, { role: 'hideOthers', label: 'Hide Others' }, { type: 'separator' }, { role: 'quit', label: 'Quit KeyCourier' }] },
+    { label: 'Edit', submenu: [{ role: 'undo', label: 'Undo' }, { role: 'redo', label: 'Redo' }, { type: 'separator' }, { role: 'cut', label: 'Cut' }, { role: 'copy', label: 'Copy' }, { role: 'paste', label: 'Paste' }, { role: 'selectAll', label: 'Select All' }] },
+    { label: 'View', submenu: [{ role: 'zoomIn', label: 'Zoom In' }, { role: 'zoomOut', label: 'Zoom Out' }, { role: 'resetZoom', label: 'Actual Size' }] },
+    { label: 'Window', submenu: [{ role: 'minimize', label: 'Minimize' }, { role: 'close', label: 'Close' }] }]));
   open();
 });

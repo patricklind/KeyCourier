@@ -1,7 +1,10 @@
 Unicode true
 !include MUI2.nsh
-!define N "SSH til server"
-!define UK "Software\Microsoft\Windows\CurrentVersion\Uninstall\SSHtilserver"
+!include x64.nsh
+!include WinVer.nsh
+!define N "KeyCourier"
+!define OLD "SSH til server" ; the app's earlier name
+!define UK "Software\Microsoft\Windows\CurrentVersion\Uninstall\KeyCourier"
 Name "${N}"
 ManifestDPIAware true
 InstallDir "$LOCALAPPDATA\Programs\${N}"
@@ -12,8 +15,8 @@ VIAddVersionKey "ProductName" "${N}"
 VIAddVersionKey "FileDescription" "${N} Setup"
 VIAddVersionKey "FileVersion" "${V}"
 VIAddVersionKey "LegalCopyright" "Patrick"
-!define MUI_ICON "${IKON}"
-!define MUI_UNICON "${IKON}"
+!define MUI_ICON "${ICON}"
+!define MUI_UNICON "${ICON}"
 !define MUI_WELCOMEPAGE_TEXT "$(WTXT)"
 !define MUI_FINISHPAGE_TEXT "$(FTXT)"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${N}.exe"
@@ -23,34 +26,41 @@ VIAddVersionKey "LegalCopyright" "Patrick"
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
-!insertmacro MUI_LANGUAGE "Danish"
-LangString WTXT ${LANG_DANISH} "Appen lægger din offentlige SSH-nøgle på en server, så du kan logge ind uden adgangskode. Den private nøgle bliver i din password-app.$\r$\n$\r$\nDu skal bruge:$\r$\n- 64-bit Windows 10 eller 11$\r$\n- 1Password, Bitwarden, KeePassXC, Proton Pass eller Keeper med en SSH-nøgle$\r$\n- Serverens adresse, dit brugernavn og din adgangskode$\r$\n$\r$\nServeren skal køre Linux eller et andet Unix-system."
-LangString WTXT ${LANG_ENGLISH} "This app puts your public SSH key on a server, so you can log in without a password. The private key stays in your password manager. The app itself is in Danish.$\r$\n$\r$\nYou need:$\r$\n- 64-bit Windows 10 or 11$\r$\n- 1Password, Bitwarden, KeePassXC, Proton Pass or Keeper with an SSH key$\r$\n- The server's address, your username and your password$\r$\n$\r$\nThe server must run Linux or another Unix system."
-LangString FTXT ${LANG_DANISH} "Appen er installeret og ligger i Start-menuen.$\r$\n$\r$\nStartguiden viser, om du mangler at slå SSH-agenten til."
+LangString WTXT ${LANG_ENGLISH} "This app puts your public SSH key on a server, so you can log in without a password. The private key stays in your password manager.$\r$\n$\r$\nYou need:$\r$\n- 64-bit Windows 10 or 11$\r$\n- 1Password, Bitwarden, KeePassXC, Proton Pass or Keeper with an SSH key$\r$\n- The server's address, your username and your password$\r$\n$\r$\nThe server must run Linux or another Unix system."
 LangString FTXT ${LANG_ENGLISH} "The app is installed. You can find it in the Start menu.$\r$\n$\r$\nThe start page shows whether you still need to turn on the SSH agent."
-LangString BUSY ${LANG_DANISH} "Luk SSH til server, og prøv igen."
-LangString BUSY ${LANG_ENGLISH} "Close SSH til server and try again."
-; Mappen ligger fast, så installeren aldrig kan tømme en anden mappe (fx via /D=)
+LangString BUSY ${LANG_ENGLISH} "Close KeyCourier (formerly SSH til server) and try again."
+; The folder is fixed, so the installer can never empty another folder (for example through /D=)
+LangString OLDPC ${LANG_ENGLISH} "KeyCourier needs 64-bit Windows 10 or 11."
 Function .onInit
+  ${IfNot} ${RunningX64}
+  ${OrIfNot} ${AtLeastWin10}
+    MessageBox MB_OK|MB_ICONSTOP "$(OLDPC)" /SD IDOK
+    Abort
+  ${EndIf}
   StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${N}"
 FunctionEnd
 Function un.onInit
   StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${N}"
 FunctionEnd
-!macro CHECKCLOSED
-  again:
-  IfFileExists "$INSTDIR\${N}.exe" 0 free
+!macro CHECKCLOSED EXE ID
+  again${ID}:
+  IfFileExists "${EXE}" 0 free${ID}
   ClearErrors
-  FileOpen $0 "$INSTDIR\${N}.exe" a
-  IfErrors 0 closeit
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(BUSY)" /SD IDCANCEL IDRETRY again
+  FileOpen $0 "${EXE}" a
+  IfErrors 0 closeit${ID}
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(BUSY)" /SD IDCANCEL IDRETRY again${ID}
   Abort
-  closeit:
+  closeit${ID}:
   FileClose $0
-  free:
+  free${ID}:
 !macroend
 Section
-  !insertmacro CHECKCLOSED
+  !insertmacro CHECKCLOSED "$INSTDIR\${N}.exe" new
+  !insertmacro CHECKCLOSED "$LOCALAPPDATA\Programs\${OLD}\${OLD}.exe" old
+  ; Remove the old app. Its saved servers in %APPDATA% stay, so KeyCourier can copy them
+  RMDir /r "$LOCALAPPDATA\Programs\${OLD}"
+  Delete "$SMPROGRAMS\${OLD}.lnk"
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SSHtilserver"
   RMDir /r "$INSTDIR"
   SetOutPath "$INSTDIR"
   File /r "${APP}/*"
@@ -66,7 +76,7 @@ Section
   WriteRegDWORD HKCU "${UK}" "NoRepair" 1
 SectionEnd
 Section Uninstall
-  !insertmacro CHECKCLOSED
+  !insertmacro CHECKCLOSED "$INSTDIR\${N}.exe" new
   RMDir /r "$INSTDIR"
   Delete "$SMPROGRAMS\${N}.lnk"
   DeleteRegKey HKCU "${UK}"

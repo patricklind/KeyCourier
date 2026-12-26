@@ -52,4 +52,6 @@ select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--
 input:not([type=checkbox]),textarea,select{border-color:var(--dim)!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}h1:focus,h2:focus{outline:none}
 #guide .note{margin:0 0 12px}#form{scroll-padding-bottom:110px}button{height:auto;min-height:32px}.primary,footer>button{min-height:40px}#svaults label{flex-wrap:wrap}
-@media(max-height:400px),(max-width:300px){header{height:auto;min-height:44px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:6px}#nav{position:static}footer{position:static}#keys{max-height:none}}
+@media(max-height:400px),(max-width:400px){header{height:auto;min-height:44px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:6px}#nav{position:static}}
+@media(forced-colors:active){.key[aria-checked=true]{border:3px solid Highlight}}
+@media(max-height:400px),(max-width:300px){footer{position:static}#keys{max-height:none}}

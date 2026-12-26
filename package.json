@@ -2,9 +2,10 @@
   "name": "keycourier",
   "private": true,
   "version": "3.6.0",
-  "description": "KeyCourier: SSH til server for Mac og Windows",
+  "description": "KeyCourier: put your SSH key on a server, for Mac and Windows",
   "scripts": {
-    "test": "bash test/koer.sh",
+    "test": "bash test/run.sh",
+    "build": "bash build/build.sh all",
     "start": "electron src"
   },
   "dependencies": { "ssh2": "2.0.0" },
