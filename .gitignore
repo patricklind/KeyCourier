@@ -2,3 +2,6 @@
 node_modules/
 out/
 shots/
+.claude/
+.codex/
+graphify-out/

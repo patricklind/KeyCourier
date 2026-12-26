@@ -18,7 +18,7 @@ fuses() { (cd "$ROOT" && run_logged npx electron-fuses write --app "$1" RunAsNod
 
 # Inside the Linux container: the apps and the Windows installer
 linux() {
-  rm -f "$N.pkg" "$N.dmg" "$N-Setup.exe" SHA256SUMS.txt update.json
+  rm -f "$N.pkg" "$N"-Mac-*.tar.gz "$N.dmg" "$N-Setup.exe" SHA256SUMS.txt update.json
   rm -rf app source || { sleep 1; rm -rf app source; } # Finder may add a .DS_Store while the folder is being deleted
   mkdir -p app source; cp -r "$ROOT/src" source/mac; cp -r "$ROOT/src" source/win
   # Only the Windows version uses ssh2, so the Mac packager must not look for it
@@ -43,15 +43,17 @@ apps() {
 }
 hash_of() { codesign -dvvv "$1" 2>&1 | grep ^CDHash=; }
 mac() {
-  fresh; rm -rf "$N.pkg"
+  fresh; rm -rf "$N.pkg" "$N"-Mac-*.tar.gz
   # Work outside Documents: macOS tags files there, and codesign refuses the tags
-  local pkg; pkg="$(mktemp -d)"; mkdir "$pkg/parts"
+  local pkg; pkg="$(mktemp -d)"; mkdir "$pkg/parts" "$pkg/scripts"; install -m 755 "$ROOT/build/pkg/postinstall" "$pkg/scripts/"
   for a in arm64 x64; do
     local root="$pkg/$a" app="$pkg/$a/$N.app"; mkdir "$root"; ditto "app/$N-darwin-$a/$N.app" "$app"; xattr -cr "$app"
     codesign --force --deep --sign - "$app" 2>/dev/null; codesign --verify --deep --strict "$app"
     [ "$(defaults read "$app/Contents/Info" CFBundleShortVersionString)" = "$V" ]
+    COPYFILE_DISABLE=1 tar --no-xattrs --uid 0 --gid 0 -czf "$pkg/$a.tar.gz" -C "$root" "$N.app" # what installed apps fetch when they update themselves
+    mkdir "$pkg/try"; tar -xzf "$pkg/$a.tar.gz" -C "$pkg/try"; codesign --verify --deep --strict "$pkg/try/$N.app"; [ "$(hash_of "$pkg/try/$N.app")" = "$(hash_of "$app")" ]; rm -rf "$pkg/try"
     pkgbuild --analyze --root "$root" "$pkg/$a.plist" >/dev/null; plutil -replace 0.BundleIsRelocatable -bool NO "$pkg/$a.plist"
-    pkgbuild --root "$root" --component-plist "$pkg/$a.plist" --identifier "$ID.$a" --version "$V" --install-location /Applications --ownership recommended "$pkg/parts/$a.pkg" >/dev/null
+    pkgbuild --root "$root" --component-plist "$pkg/$a.plist" --identifier "$ID.$a" --version "$V" --install-location /Applications --ownership recommended --scripts "$pkg/scripts" "$pkg/parts/$a.pkg" >/dev/null
   done
   sed -e "s/@V@/$V/g" -e "s/@ID@/$ID/g" -e "s/@N@/$N/g" "$ROOT/build/pkg/distribution.xml" > "$pkg/distribution.xml"
   productbuild --distribution "$pkg/distribution.xml" --resources "$ROOT/build/pkg" --package-path "$pkg/parts" "$pkg/done.pkg" >/dev/null
@@ -61,7 +63,7 @@ mac() {
     codesign --verify --deep --strict "$pkg/check/$a.pkg/Payload/$N.app" # the signature covers every file in the app
     [ "$(hash_of "$pkg/check/$a.pkg/Payload/$N.app")" = "$(hash_of "$pkg/$a/$N.app")" ]
   done
-  mv "$pkg/done.pkg" "$N.pkg"; rm -rf "$pkg"
+  for a in arm64 x64; do mv "$pkg/$a.tar.gz" "$N-Mac-$a.tar.gz"; done; mv "$pkg/done.pkg" "$N.pkg"; rm -rf "$pkg"
 }
 dmg() {
   fresh; [ -f "$N.pkg" ] || { echo "Run build.sh mac first" >&2; exit 1; }
@@ -71,7 +73,7 @@ dmg() {
 sums() {
   fresh
   cp "$ROOT/docs/Read me first Mac.html" Mac-guide.html; cp "$ROOT/docs/Read me first Windows.html" Windows-guide.html
-  shasum -a 256 "$N.dmg" "$N-Setup.exe" "$N.pkg" > SHA256SUMS.txt; ls -lh "$N.dmg" "$N-Setup.exe" SHA256SUMS.txt ./*-guide.html
+  shasum -a 256 "$N.dmg" "$N-Setup.exe" "$N.pkg" "$N"-Mac-*.tar.gz > SHA256SUMS.txt; ls -lh "$N.dmg" "$N-Setup.exe" SHA256SUMS.txt ./*-guide.html
 }
 # The app only accepts updates signed with this key. Keep a copy of it: without it, installed apps can no longer be updated
 sign() {
