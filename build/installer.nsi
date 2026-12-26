@@ -85,6 +85,8 @@ SectionEnd
 Section Uninstall
   !insertmacro CHECKCLOSED "$INSTDIR\${N}.exe" new
   RMDir /r "$INSTDIR"
+  RMDir /r "$LOCALAPPDATA\${N}\update" ; downloaded updates
+  RMDir "$LOCALAPPDATA\${N}"
   Delete "$SMPROGRAMS\${N}.lnk"
   DeleteRegKey HKCU "${UK}"
 SectionEnd

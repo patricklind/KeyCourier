@@ -22,7 +22,7 @@ srv.listen(0,'127.0.0.1',async()=>{const port=srv.address().port,server='ssh me@
  for(const f of fs.readdirSync(process.env.HOME+'/.ssh').filter(f=>f.endsWith('.pub')))fs.copyFileSync(process.env.HOME+'/.ssh/'+f,require('path').dirname(process.env.KH)+'/'+f);
  auth=[];await new Promise((r,j)=>spawn('ssh',['-F',process.env.HOME+'/.ssh/config','-o','UserKnownHostsFile='+process.env.KH,'-o','BatchMode=yes','-p',String(port),'me@127.0.0.1','exit 0'],{stdio:'inherit'}).on('close',q=>q?j(Error('terminal-login '+q)):r()));console.log('ok plain ssh with 8 keys',auth);
  x=await go(['x','x','x']);assert(!x.r.ok);assert(/refused the login/.test(x.r.message),x.r.message);console.log('ok banner cannot fake an identity warning');
- x=await go([],{server:'me@127.0.0.1:1'});assert(/does not accept SSH/.test(x.r.message));console.log('ok closed port');
+ x=await go([],{server:'me@127.0.0.1:1'});assert(/refused the connection/.test(x.r.message));console.log('ok closed port');
  assert.deepEqual(lib.listServers()[0],'me@127.0.0.1:'+port);assert(!fs.readdirSync(require('os').tmpdir()).some(f=>f.startsWith('sshtil-')));
  for(const v of ['Bitwarden','Proton Pass','Strongbox','Keeper','The Mac’s own agent','Other agent']){const kk=l2.keys.find(x=>x.vault===v);assert(kk,v);x=await go(['p w$1æ'],{key:kk.key,agent:kk.agent});assert(x.r.ok,v+JSON.stringify(x));
   for(const f of fs.readdirSync(H+'/.ssh').filter(f=>f.endsWith('.pub')))fs.copyFileSync(H+'/.ssh/'+f,require('path').dirname(process.env.KH)+'/'+f);

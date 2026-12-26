@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"; OUT="${OUT:-$ROOT/out}"; N=KeyCourier;
 mkdir -p "$OUT"; cd "$OUT"
 V="$(sed -n 's/.*"version":"\([0-9.]*\)".*/\1/p' "$ROOT/src/package.json")"
 EL="$(sed -n 's/.*"electron": "\([0-9.]*\)".*/\1/p' "$ROOT/package.json")"
-sources() { (cd "$ROOT" && find src package-lock.json build/icon.* build/extend.plist -type f ! -name .DS_Store | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256 | cut -c1-64); }
+sources() { (cd "$ROOT" && find src package-lock.json build/icon.* build/extend.plist build/installer.nsi build/pkg -type f ! -name .DS_Store | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256 | cut -c1-64); }
 # Never package an app that was built from other sources
 fresh() { [ "$(cat app/sources 2>/dev/null)" = "$(sources)" ] || { echo "The app in $OUT/app is missing or outdated. Run: build.sh apps" >&2; exit 1; }; }
 
@@ -18,7 +18,7 @@ fuses() { (cd "$ROOT" && run_logged npx electron-fuses write --app "$1" RunAsNod
 
 # Inside the Linux container: the apps and the Windows installer
 linux() {
-  rm -f "$N.pkg" "$N.dmg" "$N-Setup.exe" SHA256SUMS.txt
+  rm -f "$N.pkg" "$N.dmg" "$N-Setup.exe" SHA256SUMS.txt update.json
   rm -rf app source || { sleep 1; rm -rf app source; } # Finder may add a .DS_Store while the folder is being deleted
   mkdir -p app source; cp -r "$ROOT/src" source/mac; cp -r "$ROOT/src" source/win
   # Only the Windows version uses ssh2, so the Mac packager must not look for it
@@ -69,14 +69,16 @@ dmg() {
   hdiutil create -quiet -volname "$N" -srcfolder disk -fs HFS+ -format UDZO "$N.dmg"; hdiutil verify -quiet "$N.dmg"; rm -rf disk
 }
 sums() {
+  fresh
   cp "$ROOT/docs/Read me first Mac.html" Mac-guide.html; cp "$ROOT/docs/Read me first Windows.html" Windows-guide.html
-  shasum -a 256 "$N.dmg" "$N-Setup.exe" > SHA256SUMS.txt; ls -lh "$N.dmg" "$N-Setup.exe" SHA256SUMS.txt ./*-guide.html
+  shasum -a 256 "$N.dmg" "$N-Setup.exe" "$N.pkg" > SHA256SUMS.txt; ls -lh "$N.dmg" "$N-Setup.exe" SHA256SUMS.txt ./*-guide.html
 }
 # The app only accepts updates signed with this key. Keep a copy of it: without it, installed apps can no longer be updated
 sign() {
+  fresh # never sign installers that were built from other sources
   local key="${SIGN_KEY:-$HOME/Library/Application Support/KeyCourier Signing/update-key.pem}"
   [ -f "$key" ] || { echo "Missing the key for signing updates: $key" >&2; exit 1; }
-  docker run --rm -v "$ROOT":/repo:ro -v "$OUT":/out -v "$key":/key.pem:ro node:22-bookworm node /repo/build/sign.js "$V"
+  docker run --rm --network none -v "$ROOT":/repo:ro -v "$OUT":/out -v "$key":/key.pem:ro node:22-bookworm node /repo/build/sign.js "$V"
 }
 all() { apps; mac; dmg; sums; sign; }
 "${1:-all}"
