@@ -34,6 +34,10 @@ select{font:inherit;padding-right:8px}textarea{font-size:12px;resize:none;displa
 .check{display:flex;gap:11px;align-items:flex-start}.check small{display:block;font-size:13px;color:var(--dim)}
 #pastebox label,.add label{display:block;color:var(--dim);font-size:13px;margin:0 0 6px}.add{margin-top:12px}.row button{min-height:42px}
 
+#update{flex:none;margin:4px 24px 12px;padding:12px 14px;border-radius:12px;background:var(--sel);border:1px solid var(--acc)}#update p:first-child{font-weight:600}#update .row{margin-top:8px;flex-wrap:wrap;gap:4px 16px;align-items:center}#update .row button{min-height:32px}#update .row .link{margin:0}
+#upgo{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:600}progress{display:block;width:100%;height:8px;margin-top:10px;accent-color:var(--acc)}
+body:has(#work:not([hidden])) #update{display:none}.field.line{align-items:center}.field.line .note{width:100%;margin:0}.field.line .note:empty{display:none}
+
 /* Choosing a key */
 #keys{max-height:264px;overflow:auto;padding:4px}#keys:empty{display:none}
 .key{display:grid;grid-template-columns:36px minmax(0,1fr) 20px;gap:0 12px;align-items:center;width:100%;padding:9px 10px;text-align:left;border:1px solid transparent;border-radius:9px;background:none}
@@ -88,7 +92,7 @@ summary{color:var(--dim)}pre{white-space:pre-wrap;background:var(--card);border:
 .field{padding:14px;border-bottom:1px solid var(--line)}.field label{display:block;margin-bottom:6px}.card>.check{padding:14px}
 .list li{padding:6px 6px 6px 14px;gap:8px;min-height:44px;font:13px var(--mono)}.list span{flex:1;overflow-wrap:anywhere}.list button{font:13px var(--ui)}.list .empty{color:var(--dim);font:13px var(--ui)}
 
-@media(max-height:560px){main{gap:14px}#keys{max-height:150px}#route{padding:0}.stop{gap:2px}.stop i{width:36px;height:36px;border-radius:10px}.stop svg{width:22px;height:22px}.way{height:36px;margin:0 -36px}.way::before,.way b{top:17px}.going .way b{top:13px}footer{padding:8px 24px 12px}.pad{padding:12px}#ask{gap:8px}}
+@media(max-height:560px){#update{padding:8px 12px;margin-bottom:8px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}#update .row{margin:0}#uperr,progress{width:100%;margin:0}main{gap:14px}#keys{max-height:150px}#route{padding:0}.stop{gap:2px}.stop i{width:36px;height:36px;border-radius:10px}.stop svg{width:22px;height:22px}.way{height:36px;margin:0 -36px}.way::before,.way b{top:17px}.going .way b{top:13px}footer{padding:8px 24px 12px}.pad{padding:12px}#ask{gap:8px}}
 @media(max-width:459px){.key .sub{white-space:normal;overflow-wrap:anywhere}}
 @media(max-height:560px){#work:has(#ask:not([hidden])) :is(.stop i,.way b){display:none}#work:has(#ask:not([hidden])) .way{height:18px;margin:0 8px}#work:has(#ask:not([hidden])) .way::before{top:8px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.run>i{animation-duration:3s}.going .way b{animation:none;left:calc(50% - 5px)}}

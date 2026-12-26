@@ -9,6 +9,10 @@
 - **Password managers:** 1Password, Bitwarden, KeePassXC, Proton Pass, Keeper and Strongbox (Mac only)
 - **Servers:** Linux and other Unix systems
 
+## Updates
+
+From version 3.8.0, the app looks for new versions on this page and installs them when you click **Update**. It only accepts files signed with the project’s own key.
+
 ## Folders
 
 - `src/` the app (Electron)

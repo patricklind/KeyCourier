@@ -72,5 +72,11 @@ sums() {
   cp "$ROOT/docs/Read me first Mac.html" Mac-guide.html; cp "$ROOT/docs/Read me first Windows.html" Windows-guide.html
   shasum -a 256 "$N.dmg" "$N-Setup.exe" > SHA256SUMS.txt; ls -lh "$N.dmg" "$N-Setup.exe" SHA256SUMS.txt ./*-guide.html
 }
-all() { apps; mac; dmg; sums; }
+# The app only accepts updates signed with this key. Keep a copy of it: without it, installed apps can no longer be updated
+sign() {
+  local key="${SIGN_KEY:-$HOME/Library/Application Support/KeyCourier Signing/update-key.pem}"
+  [ -f "$key" ] || { echo "Missing the key for signing updates: $key" >&2; exit 1; }
+  docker run --rm -v "$ROOT":/repo:ro -v "$OUT":/out -v "$key":/key.pem:ro node:22-bookworm node /repo/build/sign.js "$V"
+}
+all() { apps; mac; dmg; sums; sign; }
 "${1:-all}"
