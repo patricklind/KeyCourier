@@ -18,7 +18,9 @@ fuses() { (cd "$ROOT" && run_logged npx electron-fuses write --app "$1" RunAsNod
 
 # Inside the Linux container: the apps and the Windows installer
 linux() {
-  rm -rf app source "$N.pkg" "$N.dmg" "$N-Setup.exe"; mkdir -p app source; cp -r "$ROOT/src" source/mac; cp -r "$ROOT/src" source/win
+  rm -f "$N.pkg" "$N.dmg" "$N-Setup.exe" SHA256SUMS.txt
+  rm -rf app source || { sleep 1; rm -rf app source; } # Finder may add a .DS_Store while the folder is being deleted
+  mkdir -p app source; cp -r "$ROOT/src" source/mac; cp -r "$ROOT/src" source/win
   # Only the Windows version uses ssh2, so the Mac packager must not look for it
   node -e 'const fs=require("fs"),f="source/mac/package.json",p=JSON.parse(fs.readFileSync(f));delete p.dependencies;fs.writeFileSync(f,JSON.stringify(p))'
   mkdir source/win/node_modules; for m in ssh2 asn1 bcrypt-pbkdf safer-buffer tweetnacl; do cp -r "$ROOT/node_modules/$m" source/win/node_modules/; done
@@ -66,6 +68,9 @@ dmg() {
   rm -rf disk "$N.dmg"; mkdir disk; cp "$N.pkg" disk/; cp "$ROOT/docs/Read me first Mac.html" "disk/Read me first.html"
   hdiutil create -quiet -volname "$N" -srcfolder disk -fs HFS+ -format UDZO "$N.dmg"; hdiutil verify -quiet "$N.dmg"; rm -rf disk
 }
-sums() { shasum -a 256 "$N.dmg" "$N-Setup.exe" > SHA256SUMS.txt; ls -lh "$N.dmg" "$N-Setup.exe" SHA256SUMS.txt; }
+sums() {
+  cp "$ROOT/docs/Read me first Mac.html" Mac-guide.html; cp "$ROOT/docs/Read me first Windows.html" Windows-guide.html
+  shasum -a 256 "$N.dmg" "$N-Setup.exe" > SHA256SUMS.txt; ls -lh "$N.dmg" "$N-Setup.exe" SHA256SUMS.txt ./*-guide.html
+}
 all() { apps; mac; dmg; sums; }
 "${1:-all}"

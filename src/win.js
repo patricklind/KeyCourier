@@ -65,6 +65,9 @@ function knownKeys(name, files, mark = '') {
 // Keys marked @revoked in known_hosts must never be approved
 const revoked = (b64, files) => files.flatMap(f => read(f).split('\n')).some(l => { const p = l.trim().split(/\s+/); return p[0] === '@revoked' && p[3] === b64; });
 
+// ssh2 cannot read keys from hardware security keys (sk-)
+const canTest = key => !(require('ssh2').utils.parseKey(key) instanceof Error);
+
 function agentFor(pipe, key) {
   const { OpenSSHAgent, BaseAgent, utils } = require('ssh2');
   const inner = new OpenSSHAgent(pipe), want = utils.parseKey(key);
@@ -89,15 +92,17 @@ async function run(job, s, { command, input, key, agent }) {
     const quiet = () => { clearTimeout(timer); timer = setTimeout(() => end(-1, 'Connection timed out'), 180000); };
     c.on('ready', () => c.exec(command, (e, st) => {
       if (e) return end(-1, e.message);
-      st.on('data', d => out += d); st.stderr.on('data', d => err += d);
+      const cap = () => { if (out.length + err.length > 1e6) end(-1, 'The server sent too much text'); };
+      st.on('data', d => { out += d; cap(); }); st.stderr.on('data', d => { err += d; cap(); });
       let code = -1; st.on('exit', q => code = q); st.on('close', () => end(code));
       st.on('error', () => {}); st.end(input || '');
     }));
     c.on('error', e => end(-1, { ECONNREFUSED: 'Connection refused', ENOTFOUND: 'Could not resolve hostname', EAI_AGAIN: 'Could not resolve hostname', ETIMEDOUT: 'Connection timed out', EHOSTUNREACH: 'No route to host', ENETUNREACH: 'No route to host' }[e.code]
       || (e.level === 'client-authentication' ? 'Permission denied' : e.message)));
-    c.on('close', () => end(-1, 'Too many authentication failures, or the server closed the connection'));
+    c.on('close', () => end(-1, 'Connection closed by the server'));
     const ask = async (kind, text, cb) => {
-      quiet(); const a = await job.onPrompt({ kind, text, retry: text === last }); last = text; quiet();
+      clearTimeout(timer); const a = await job.onPrompt({ kind, text, retry: text === last }); // no time limit while the user types
+      last = text; quiet();
       if (over) return; if (a === null) return end(-1, 'Permission denied'); cb(String(a));
     };
     c.on('keyboard-interactive', async (n, i, l, prompts, finish) => {
@@ -114,11 +119,11 @@ async function run(job, s, { command, input, key, agent }) {
         const type = blob.toString('latin1', 4, 4 + blob.readUInt32BE(0)), b64 = blob.toString('base64'), same = known.filter(k => k.type === type);
         if (revoked(b64, t.files)) { reason = 'REVOKED HOST KEY'; return ok(false); }
         if (same.some(k => k.key === b64)) return ok(true);
-        if (known.length) { reason = 'REMOTE HOST IDENTIFICATION HAS CHANGED'; return ok(false); }
+        if (known.length) { reason = `REMOTE HOST IDENTIFICATION HAS CHANGED\nHost key for ${name} has changed`; return ok(false); }
         if (knownKeys(name, t.files, '@cert-authority').length) { reason = 'The Windows version does not support host certificates'; return ok(false); }
         if (t.strict) { reason = 'Unknown host key and you have requested strict checking.'; return ok(false); }
         if (key) { reason = 'Host key verification failed'; return ok(false); }
-        quiet();
+        clearTimeout(timer);
         job.onPrompt({ kind: 'hostkey', text: `The authenticity of host '${name}' can't be established.\n${type} key fingerprint is SHA256:${crypto.createHash('sha256').update(blob).digest('base64').replace(/=+$/, '')}`, retry: false }).then(a => {
           if (over) return; quiet();
           if (a !== 'yes') { reason = 'Host key verification failed'; return ok(false); }
@@ -144,4 +149,4 @@ async function run(job, s, { command, input, key, agent }) {
     try { c.connect(cfg); } catch (e) { end(-1, e.message); }
   });
 }
-module.exports = { PIPE, identities, run, sshExe };
+module.exports = { PIPE, identities, run, canTest, sshExe };

@@ -20,5 +20,15 @@ try{
  reset('# >>> SSH-nøgle til server: h.dk\nHost h.dk\n  Port 2222\n  IdentityFile ~/.ssh/old.pub\n  IdentitiesOnly yes\n  IdentityAgent "/a"\nMatch all\n# <<< SSH-nøgle til server: h.dk\n');
  save('bob@h.dk','BBBB','/b');assert.equal(agent('alice@h.dk'),'/a');assert(/^port 2222$/m.test(G('alice@h.dk')));assert.equal(agent('bob@h.dk'),'/b');console.log('ok old block is kept');
  reset('# >>> SSH-nøgle til server: me@h.dk\nHost h.dk\n');assert.throws(()=>save('me@h.dk','AAAA','/a'),/end line/);
+ // a new key must win over an older block for the same port, also when the port comes from the user's own settings
+ reset('');save('me@h.dk:22','AAAA','/old');save('me@h.dk','BBBB','/new');assert.equal(agent('me@h.dk'),'/new');
+ reset('Host web1\n  HostName 10.0.0.1\n  Port 2222\n');save('me@web1:2222','AAAA','/old');save('me@web1','BBBB','/new');assert.equal(agent('me@web1'),'/new');
+ // moving a block must not hand the user's global lines to the Host above it
+ for(const eol of ['\n','\r\n'])for(const again of ['me@h.dk','h.dk']){reset(['ServerAliveInterval 30','User globaluser',''].join(eol));save('me@h.dk','AAAA','/a');fs.writeFileSync(C,'Host foo'+eol+'  User root'+eol+fs.readFileSync(C,'latin1'),'latin1');
+  if(again==='h.dk')fs.appendFileSync(C,'Host h.dk'+eol+'  Port 22'+eol);save(again,'BBBB','/b');assert(/^serveraliveinterval 30$/m.test(G('x.dk')));assert(/^user globaluser$/m.test(G('x.dk')));assert(/^user root$/m.test(G('foo')));const t=fs.readFileSync(C,'latin1');save(again,'BBBB','/b');assert.equal(fs.readFileSync(C,'latin1'),t)}
+ console.log('ok newest key wins and global settings stay');
+ reset('Host=web9\nHost web1 # prod\n');assert(!lib.parseServer('web9').error);assert(!lib.listServers().includes('prod'));
+ assert(lib.explain('Host key for [10.0.0.1]:2222 has changed and you have requested strict checking.\nIDENTIFICATION HAS CHANGED',{host:'web1',port:''}).includes("ssh-keygen -R '[10.0.0.1]:2222'"));
+ assert(/network/.test(lib.explain('connect: Network is unreachable',{host:'h'})));assert(/closed the connection/.test(lib.explain('',{host:'h'})));
  assert(/revoked/.test(lib.explain('REVOKED HOST KEY',{host:'h'}))&&!/ssh-keygen/.test(lib.explain('REVOKED HOST KEY',{host:'h'})));console.log('CONFIG OK');
 }finally{fs.rmSync(home,{recursive:true,force:true})}
