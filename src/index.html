@@ -7,7 +7,7 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5.5 12.5l4.5 4.5 8.5-10"/></symbol>
 </defs></svg>
 <header><span>KeyCourier</span><nav id="nav" hidden><button id="opensettings">Settings</button><button id="help">Help</button></nav></header>
-<section id="update" aria-labelledby="upt" hidden><p id="upt" role="status"></p><p id="uperr" class="bad" role="alert"></p><progress id="upbar" max="100" value="0" aria-labelledby="upt" hidden></progress><div class="row"><button id="upgo">Update</button><button class="link" id="upnews">See what is new</button><button class="link" id="uplater">Later</button></div></section>
+<div id="route" role="group" aria-label="From your key to the server"><div class="stop"><i><svg aria-hidden="true"><use href="#i-key"/></svg></i><span id="rkey"></span></div><div class="way" aria-hidden="true"><b></b></div><div class="stop to"><i><svg aria-hidden="true"><use href="#i-server"/></svg></i><span id="rserver"></span></div></div>
 <main id="settings" hidden>
   <h1 tabindex="-1">Settings</h1>
   <section><h2 id="svh">Password managers</h2><p class="note" id="svnote"></p><div id="svaults" class="card" role="group" aria-labelledby="svh" aria-describedby="svnote"></div></section>
@@ -17,17 +17,17 @@
   <section><h2><label for="stheme">Appearance</label></h2><select id="stheme"><option value="system">Match system</option><option value="light">Light</option><option value="dark">Dark</option></select></section>
   <section><h2 id="sservh" tabindex="-1">Saved servers</h2><ul class="list card" id="sservers"></ul><p class="note">Forgetting a server changes nothing on it or in ~/.ssh/config.</p><button class="link" id="sclear">Forget all servers</button></section>
   <section><h2 id="sagenth" tabindex="-1">SSH agents you added</h2><ul class="list card" id="sagents"></ul>
-    <form id="saddbox" class="add"><label for="saddt">The command from the password manager, or the path to the agent</label><div class="row"><input id="saddt" aria-describedby="sadderr" spellcheck="false" autocomplete="off" placeholder="export SSH_AUTH_SOCK=…"><button>Add</button></div><p class="bad" id="sadderr" role="alert"></p></form></section>
+    <form id="saddbox" class="add"><label for="saddt">Paste the line your password manager shows for its SSH agent</label><div class="row"><input id="saddt" aria-describedby="sadderr" spellcheck="false" autocomplete="off" placeholder="export SSH_AUTH_SOCK=…"><button>Add</button></div><p class="bad" id="sadderr" role="alert"></p></form></section>
   <section><h2 id="suph" tabindex="-1">Updates</h2><div class="card"><div class="field line"><span id="sversion"></span><button id="scheck">Check for updates</button><p class="note" id="supnote" role="status"></p></div>
     <label class="check"><input type="checkbox" id="supdates"><span>Look for updates when the app opens<small>Asks GitHub for the newest version. Nothing is installed until you click Update.</small></span></label></div></section>
-  <footer><button class="primary" id="sdone">Done</button></footer>
+  <footer><p id="sfail" class="bad" role="alert"></p><button class="primary" id="sdone">Done</button></footer>
 </main>
 <main id="guide" hidden>
   <div class="intro"><h1 tabindex="-1">What you need</h1><p>KeyCourier puts your public key on a server, so you can log in without a password. The private key stays in your password manager.</p></div>
   <section><h2>A password manager with an SSH key</h2><p class="note">Its SSH agent must be turned on. That is the feature that lets other programs use the key.</p><div aria-live="polite"><p id="none" class="card pad" hidden>None found. KeyCourier works with 1Password, Bitwarden, KeePassXC, Proton Pass, Keeper and Strongbox (Mac only). Install one, add an SSH key to it, and turn on its SSH agent.</p>
     <ul id="checks" class="card"></ul></div>
     <div class="links"><button class="link" id="choose">Choose password managers</button><button class="link" id="addopen" aria-expanded="false" aria-controls="addbox">Add an SSH agent yourself</button></div>
-    <form id="addbox" class="add" hidden><label for="addt">The command from the password manager, or the path to the agent</label><div class="row"><input id="addt" aria-describedby="adderr" spellcheck="false" autocomplete="off" placeholder="export SSH_AUTH_SOCK=…"><button>Add</button></div><p class="bad" id="adderr" role="alert"></p></form></section>
+    <form id="addbox" class="add" hidden><label for="addt">Paste the line your password manager shows for its SSH agent</label><div class="row"><input id="addt" aria-describedby="adderr" spellcheck="false" autocomplete="off" placeholder="export SSH_AUTH_SOCK=…"><button>Add</button></div><p class="bad" id="adderr" role="alert"></p></form></section>
   <section><h2>A server you can log in to</h2><p class="note">Have its address, your username and your password ready. It works with Linux and other Unix servers, but not Windows or Cisco.</p></section>
   <footer class="pair"><button id="recheck">Check again</button><button class="primary" id="next">Continue</button></footer>
 </main>
@@ -44,16 +44,17 @@
     <p id="err" class="bad" role="alert"></p>
     <p class="note" id="shint"></p>
     <div id="recentbox" hidden><span class="note" id="recenth">Recent</span><div id="recent" role="group" aria-labelledby="recenth"></div></div></section>
-  <label class="check"><input type="checkbox" id="setup" checked><span>Use the key automatically in Terminal<small>Adds the server to ~/.ssh/config and keeps a backup.</small></span></label>
+  <label class="check card"><input type="checkbox" id="setup" checked><span>Use the key automatically in Terminal<small>Adds the server to ~/.ssh/config and keeps a backup.</small></span></label>
   <footer><button class="primary" id="go">Put the key on the server</button></footer>
 </main>
 <main id="work" hidden>
   <h1 class="sr" tabindex="-1">Status</h1>
-  <div id="route"><div class="stop"><i><svg aria-hidden="true"><use href="#i-key"/></svg></i><span id="rkey"></span></div><div class="way" aria-hidden="true"><b></b></div><div class="stop to"><i><svg aria-hidden="true"><use href="#i-server"/></svg></i><span id="rserver"></span></div></div>
-  <div id="result" hidden><h2 id="rh" tabindex="-1" aria-describedby="rp cmdt"></h2><p id="rp"></p><div id="cmd" class="card" hidden><code id="cmdt"></code><button id="cmdc">Copy</button></div>
-    <details id="det" hidden><summary>Show the technical error</summary><pre id="dett"></pre><button id="detc">Copy the error</button></details></div>
+  <div id="result" hidden><h2 id="rh" tabindex="-1" aria-describedby="rp cmdt"></h2><p id="rp"></p><div id="cmd" class="card" hidden><code id="cmdt"></code><button id="cmdc">Copy</button></div></div>
   <ol id="steps" aria-live="polite"></ol>
+  <details id="det" hidden><summary>Show the technical error</summary><pre id="dett"></pre><button id="detc">Copy the error</button></details>
   <form id="ask" class="card pad" hidden><h2 id="askh" tabindex="-1" aria-describedby="askp fp"></h2><p id="askp"></p><code id="fp" hidden></code>
     <div class="secret" id="pwbox"><input type="password" id="pw" aria-labelledby="askh" aria-describedby="askp fp" autocomplete="off" spellcheck="false"><button type="button" id="show">Show</button></div><button class="primary" id="askok" aria-describedby="askp fp"></button></form>
   <footer><button id="cancel">Cancel</button><button class="primary" id="again" hidden></button></footer>
-</main><p id="said" class="sr" role="status"></p><script src="ui.js"></script></body></html>
+</main>
+<section id="update" aria-labelledby="upt" hidden><p id="upt" role="status"></p><p id="uperr" class="bad" role="alert"></p><progress id="upbar" max="100" value="0" aria-labelledby="upt" hidden></progress><div class="row"><button id="upgo">Update</button><button class="link" id="upnews" aria-label="What is new (opens your browser)">What is new</button><button class="link" id="uplater">Later</button></div></section>
+<p id="said" class="sr" role="status"></p><script src="ui.js"></script></body></html>

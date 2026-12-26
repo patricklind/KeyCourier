@@ -1,6 +1,6 @@
 // ~/.ssh/config: other users, aliases and ports must never lose their setup
 const fs=require('fs'),os=require('os'),path=require('path'),assert=require('assert'),{execFileSync}=require('child_process');
-const home=fs.mkdtempSync('/tmp/c');process.env.HOME=home;const GL=home+'/Library/Application Support/SSH-noegle';fs.mkdirSync(GL,{recursive:true});fs.writeFileSync(GL+'/servere.txt','root@old.dk\n');fs.writeFileSync(GL+'/indstillinger.json','{"user":"pat"}');
+const home=fs.mkdtempSync('/tmp/c');process.env.HOME=home;process.env.APPDATA=home+'/ad';const GL=home+'/Library/Application Support/SSH-noegle';fs.mkdirSync(GL,{recursive:true});fs.writeFileSync(GL+'/servere.txt','root@old.dk\n');fs.writeFileSync(GL+'/indstillinger.json','{"user":"pat"}');
 const lib=require('../src/lib'),C=home+'/.ssh/config';
 const reset=t=>{fs.rmSync(home+'/.ssh',{recursive:true,force:true});fs.mkdirSync(home+'/.ssh',{mode:0o700});fs.writeFileSync(C,t)};
 const G=(...a)=>execFileSync('ssh',['-G','-F',C,...a],{stdio:['ignore','pipe','ignore']}).toString(),agent=(...a)=>(/^identityagent (.*)$/m.exec(G(...a))||[])[1];

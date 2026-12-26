@@ -18,12 +18,23 @@ function cleanSettings(o) {
 }
 function getSettings() { try { return cleanSettings(JSON.parse(fs.readFileSync(SETTINGS, 'utf8'))); } catch { return { ...DEFAULTS }; } }
 function setSettings(o) {
-  const s = cleanSettings({ ...getSettings(), ...o });
-  fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(SETTINGS, JSON.stringify(s, null, 2) + '\n');
+  let old = {}; const t = mustRead(SETTINGS); try { old = JSON.parse(t); } catch {}
+  const s = cleanSettings({ ...cleanSettings(old), ...o });
+  save(SETTINGS, JSON.stringify(s, null, 2) + '\n');
   return s;
 }
 const lines = f => read(f).split('\n').map(x => x.trim()).filter(Boolean);
-const dropLine = (f, v) => { if (fs.existsSync(f)) fs.writeFileSync(f, lines(f).filter(x => v !== null && x !== v).map(x => x + '\n').join('')); };
+// Before a file is rewritten: only a missing file counts as empty. Any other read error must stop the change, or the saved list would be lost
+const mustRead = f => { try { return fs.readFileSync(f, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return ''; throw e; } };
+// Write beside the file and swap, so a full disk or a crash leaves the old one in place
+const save = (f, text) => {
+  fs.mkdirSync(DATA, { recursive: true });
+  let to = f, mode = 0o600; // follow a link and keep the permissions
+  try { to = fs.realpathSync(f); mode = fs.statSync(to).mode & 0o777; } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  const n = to + '.new';
+  try { fs.rmSync(n, { force: true }); fs.writeFileSync(n, text, { mode }); fs.renameSync(n, to); } catch (e) { fs.rmSync(n, { force: true }); throw e; }
+};
+const dropLine = (f, v) => { if (fs.existsSync(f)) save(f, mustRead(f).split('\n').map(x => x.trim()).filter(x => x && v !== null && x !== v).map(x => x + '\n').join('')); };
 const saved = () => ({ servers: lines(HIST), agents: lines(AGENTS) });
 const forget = (kind, v) => { dropLine(kind === 'agent' ? AGENTS : HIST, v); return saved(); };
 const SSHDIR = path.join(HOME, '.ssh'), CONFIG = path.join(SSHDIR, 'config');
@@ -101,8 +112,8 @@ async function addAgent(text) {
   if (!p) return 'That does not look like a path or command for an SSH agent.';
   if (WIN ? !await win.identities(p) : !isSock(p)) return 'No agent is running at that path. Check that the password manager is open and its agent is turned on.';
   fs.mkdirSync(DATA, { recursive: true });
-  const l = read(AGENTS).split('\n').filter(x => x && x !== p);
-  fs.writeFileSync(AGENTS, [...l, p].join('\n') + '\n');
+  try { save(AGENTS, [...mustRead(AGENTS).split('\n').filter(x => x && x !== p), p].join('\n') + '\n'); }
+  catch { return 'The agent could not be saved. Check that the disk is not full, and try again.'; }
   // If only some apps are chosen, add the new agent's app, or it would stay hidden
   const only = getSettings().vaults, v = VAULTS.find(x => x.match.test(p));
   if (only.length && v && !only.includes(v.id)) setSettings({ vaults: [...only, v.id] });
@@ -165,7 +176,7 @@ function parseServer(text) {
   const std = getSettings().user;
   if (std && label && !label.includes('@') && !configHosts().includes(label.replace(/:\d+$/, ''))) label = std + '@' + label;
   const m = /^(?:([A-Za-z0-9_][\w.-]*)@)?([A-Za-z0-9][\w.-]*)(?::(\d{1,5}))?$/.exec(label);
-  if (!m) return { error: 'Enter the server as user@server, for example root@192.168.1.10' };
+  if (!m) return { error: 'Enter your username, @ and the server’s address, for example root@192.168.1.10' };
   if (!m[1] && !configHosts().includes(m[2])) return { error: 'Enter the username too, for example root@' + label };
   if (m[3] && (+m[3] < 1 || +m[3] > 65535)) return { error: 'The port must be between 1 and 65535.' };
   return { label, dest: (m[1] ? m[1] + '@' : '') + m[2], host: m[2], port: m[3] || '' };
@@ -178,7 +189,7 @@ function explain(err, s) {
   if (/host certificates/.test(err)) return 'Your computer checks this server with a certificate, and the Windows version does not support that yet.';
   if (/No route to host|Network is unreachable/.test(err)) return 'Your computer cannot reach the server. Check the address and the network' + (WIN ? '.' : ', and that the app is allowed under System Settings → Privacy & Security → Local Network.');
   if (/timed out/i.test(err)) return 'The server does not answer. Check the address and whether you need to be on a VPN.';
-  if (/Connection refused/.test(err)) return 'The server does not accept SSH on that port.';
+  if (/Connection refused/.test(err)) return 'The server is there but refused the connection. Check the address, or ask whoever runs it whether SSH is turned on.';
   if (/Could not resolve/.test(err)) return 'That server name could not be found. Check the spelling and your network.';
   if (/Host key verification failed/.test(err)) return 'The server was not approved, so nothing was changed.';
   if (/Too many authentication failures/.test(err)) return 'The server refused after too many login attempts. Check the password and try again.';
@@ -312,9 +323,7 @@ function saveConfig(s, key, agent) {
 }
 
 function remember(label) {
-  fs.mkdirSync(DATA, { recursive: true });
-  const l = [label, ...read(HIST).split('\n').filter(x => x && x !== label)].slice(0, 20);
-  fs.writeFileSync(HIST, l.join('\n') + '\n');
+  save(HIST, [label, ...mustRead(HIST).split('\n').filter(x => x && x !== label)].slice(0, 20).join('\n') + '\n');
 }
 
 // Does the user's own ssh config refuse unknown servers? Then the app must not soften it to a question

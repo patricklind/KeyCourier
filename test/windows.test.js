@@ -32,5 +32,5 @@ srv.close();hk=utils.generateKeyPairSync('ed25519').private;srv=await mk(port);x
  x=await one('@revoked * '+pub(hk),['yes']);assert(!x.ps.length&&/revoked/.test(x.r.message)&&!/ssh-keygen/.test(x.r.message),JSON.stringify(x));
  x=await one('@cert-authority '+H2+pub(ec),['yes']);assert(!x.ps.length&&/certificate/.test(x.r.message),JSON.stringify(x));
  fs.writeFileSync(KH,b4);s2.close();console.log('ok known key type is preferred, revoked keys and certificates')}
-x=await go([],{server:'me@127.0.0.1:1'});assert(/does not accept SSH/.test(x.r.message),JSON.stringify(x));x=await go([],{server:'me@not.there.invalid'});console.log('ok error:',x.r.message);
+x=await go([],{server:'me@127.0.0.1:1'});assert(/refused the connection/.test(x.r.message),JSON.stringify(x));x=await go([],{server:'me@not.there.invalid'});console.log('ok error:',x.r.message);
 const cfg=fs.readFileSync(path.join(os.homedir(),'.ssh','config'),'utf8');assert.equal((cfg.match(/>>> KeyCourier/g)||[]).length,1);console.log(cfg);assert(lib.listServers().includes(server));console.log('WIN OK');process.exit(0)}catch(e){console.error(e);process.exit(1)}})();

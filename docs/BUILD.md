@@ -35,7 +35,7 @@ This runs these steps, which can also be run one at a time in this order:
 | `sums` | Writes the checksums and copies the guides |
 | `sign` | Signs `update.json`, which tells installed apps about the new version |
 
-The result is in `out/`: `KeyCourier.dmg`, `KeyCourier.pkg`, `update.json`, `KeyCourier-Setup.exe`, `Mac-guide.html`, `Windows-guide.html` and `SHA256SUMS.txt`. Upload all seven to a GitHub release with the tag `v` and the version number, and mark it as the latest. Installed apps look for `update.json` there. Run `apps` again after every change in `src/`; the other steps stop if the app is outdated.
+The result is in `out/`: `KeyCourier.dmg`, `KeyCourier.pkg`, `update.json`, `KeyCourier-Setup.exe`, `Mac-guide.html`, `Windows-guide.html` and `SHA256SUMS.txt`. Upload all seven to a GitHub release with the tag `v` and the version number, and mark it as the latest. Installed apps look for `update.json` there. Run `apps` again after every change in `src/`, `build/installer.nsi` or `build/pkg/`; the other steps stop if the app is outdated.
 
 ## The key for updates
 

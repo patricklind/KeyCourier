@@ -11,7 +11,7 @@
 
 ## Updates
 
-From version 3.8.0, the app looks for new versions on this page and installs them when you click **Update**. It only accepts files signed with the project’s own key.
+From version 3.8.0, the app looks for new versions on this page. When you click **Update**, it downloads the new version and opens the installer. It only accepts files signed with the project’s own key.
 
 ## Folders
 

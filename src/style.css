@@ -1,102 +1,134 @@
-/* Colors come from the app icon: a white key on deep green */
-:root{color-scheme:light dark;--bg:#eff3f1;--card:#fff;--ink:#15211d;--dim:#55635d;--line:#d7dfdb;--edge:#7a8882;--acc:#0b6b58;--acc2:#095a4a;--accink:#fff;--sel:#e1f1ec;--bad:#a8321f;--warn:#855600;--mono:ui-monospace,Menlo,Consolas,monospace;--ui:-apple-system,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
-@media(prefers-color-scheme:dark){:root{--bg:#151b18;--card:#202825;--ink:#edf2ef;--dim:#a2afa9;--line:#323d38;--edge:#75847d;--acc:#5fcbb1;--acc2:#7bd8c1;--accink:#07241d;--sel:#1b3a32;--bad:#ff9d8a;--warn:#f0c069}}
+/* A shipping label: the green band on top always shows which key goes to which server.
+   Colors come from the app icon: a white key on deep green */
+:root{color-scheme:light dark;--mono:ui-monospace,Menlo,Consolas,monospace;--ui:-apple-system,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+--bg:#f3f6f4;--card:#fff;--ink:#14211c;--dim:#52615a;--line:#dbe3df;--edge:#75847d;--acc:#0a6351;--acc2:#074f41;--accink:#fff;--sel:#e3f2ec;--bad:#a8321f;--badbg:#fbeae6;--warn:#7d5000;--warnbg:#fdf3dc;
+--band:#0a5546;--bandink:#fff;--banddim:#bfe0d6;--stamp:#fff;--stampink:#0a5546;--good:#8ff0d3;--stop:#ffc2b5;--care:#ffd68a;
+--shadow:0 1px 2px #14211c0d,0 2px 8px #14211c0a;--t:44px}
+@media(prefers-color-scheme:dark){:root{--bg:#141917;--card:#1e2523;--ink:#eaf0ed;--dim:#a3b0aa;--line:#303a36;--edge:#76857e;--acc:#62cfb4;--acc2:#80dcc5;--accink:#06231c;--sel:#1c3a32;--bad:#ff9d8a;--badbg:#3a221d;--warn:#f0c069;--warnbg:#33291a;
+--band:#0d3d32;--banddim:#a9d3c6;--stamp:#dff5ed;--stampink:#0d3d32;--shadow:none}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.45 var(--ui);cursor:default;user-select:none}
-p{margin:0}h1{font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.015em;margin:0}h2{font-size:15px;line-height:1.3;font-weight:600;margin:0 0 8px}h1:focus,h2:focus{outline:none}
+p{margin:0}h1{font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.018em;margin:0}h2{font-size:15px;line-height:1.3;font-weight:600;letter-spacing:-.005em;margin:0 0 8px}h1:focus,h2:focus{outline:none}
 svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-header{-webkit-app-region:drag;position:relative;flex:none;height:48px;display:grid;place-items:center;font-size:13px;font-weight:600}
+/* The band: title, and the key on its way to the server */
+header,#route{flex:none;background:var(--band);color:var(--bandink)}
+header{-webkit-app-region:drag;position:relative;height:48px;display:grid;place-items:center;font-size:13px;font-weight:600}
 .win header{-webkit-app-region:no-drag;place-items:center start;padding-left:24px}
 #nav{-webkit-app-region:no-drag;position:absolute;right:14px;top:9px;display:flex;gap:2px}
-#nav button{min-height:30px;padding:0 10px;border-color:transparent;background:none;color:var(--dim);font-size:13px}#nav button:hover{background:var(--card);color:var(--ink)}
+#nav button{min-height:30px;padding:0 10px;border-color:transparent;background:none;color:var(--banddim);font-size:13px;box-shadow:none}#nav button:hover{background:#ffffff1f;color:var(--bandink)}#nav button:focus-visible{outline-color:var(--bandink);outline-offset:-1px}
 
-main{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:24px;padding:8px 24px 0;scroll-padding:8px 0 96px}
-footer{margin:auto -24px 0;padding:12px 24px 20px;position:sticky;bottom:0;z-index:1;background:var(--bg);display:flex;flex-direction:column;gap:10px}
-footer>button{min-height:44px;width:100%}.pair{flex-direction:row}.pair>button{flex:1}.pair>.primary{flex:1.6}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px}.pad{padding:16px}
-.note{color:var(--dim);font-size:13px;margin-top:6px}.bad{color:var(--bad);margin-top:6px}.bad:empty{display:none}
+#route{display:grid;grid-template-columns:minmax(0,150px) minmax(24px,1fr) minmax(0,150px);align-items:start;padding:2px 24px 14px;transition:padding .25s}
+.stop{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:13px;line-height:1.3;font-weight:600;text-align:center}
+.stop span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stop i{position:relative;width:var(--t);height:var(--t);border-radius:28%;display:grid;place-items:center;background:var(--stamp);color:var(--stampink);transition:width .25s,height .25s,background-color .35s,color .35s}.stop svg{width:56%;height:56%}
+.to i{background:none;color:var(--bandink);box-shadow:inset 0 0 0 1.5px var(--banddim)}.blank i{color:var(--banddim)}.blank span{color:var(--banddim);font-weight:400}
+.way{height:var(--t);margin:0 calc(var(--t)/2 - 63px);position:relative;transition:height .25s}.way::before{content:"";position:absolute;left:0;right:0;top:calc(50% - 1px);border-top:2px dashed var(--banddim)}
+.way b{position:absolute;left:0;top:calc(50% - 1px);height:2px;width:0;background:var(--good)}
+.going .way b{top:calc(50% - 5px);width:10px;height:10px;border-radius:50%;animation:go 1.6s ease-in-out infinite}@keyframes go{from{left:0}to{left:calc(100% - 10px)}}
+.there .way b{width:100%;transition:width .5s ease-out}.there .to i{background:var(--stamp);color:var(--stampink);box-shadow:none}
+.there .to i::after,.broken .to i::after{position:absolute;right:-7px;bottom:-7px;width:24px;height:24px;border-radius:50%;border:3px solid var(--band);display:grid;place-items:center;font:700 12px/1 var(--ui);color:#06231c}
+.there .to i::after{content:"✓";background:var(--good);animation:pop .3s .35s ease-out backwards}@keyframes pop{from{transform:scale(0)}}
+.broken .to i{box-shadow:inset 0 0 0 2px var(--stop);color:var(--stop)}.broken .to i::after{content:"!";background:var(--stop)}
+.broken .way::after{content:"\00d7";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:0 7px;background:var(--band);color:var(--stop);font:700 24px/1 var(--ui)}
+/* The journey gets more room while it happens. Settings has no journey */
+body:has(#work:not([hidden])){--t:68px}body:has(#work:not([hidden])) #route{padding:14px 24px 26px}
+body:has(#work:not([hidden])) .stop span{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+body:has(#settings:not([hidden])) #route{display:none}
+body:has(#ask.odd:not([hidden])) .to i{box-shadow:inset 0 0 0 2px var(--care);color:var(--care)}
+
+/* Page */
+.win main,.win #keys,.win pre{scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
+main{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:16px;padding:14px 24px 0;scroll-padding:8px 0 96px;animation:in .2s ease-out}@keyframes in{from{opacity:0}}
+footer{margin:auto -24px 0;padding:6px 24px 10px;position:sticky;bottom:0;z-index:1;background:var(--bg);display:flex;flex-direction:column;gap:10px}
+footer::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:20px;background:linear-gradient(transparent,var(--bg));pointer-events:none}
+footer>button{min-height:46px;width:100%}.pair{flex-direction:row}.pair>button{flex:1}.pair>.primary{flex:1.6}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}.pad{padding:16px}
+.note{color:var(--dim);font-size:13px;margin-top:6px}.bad{color:var(--bad);font-weight:500;margin-top:6px}.bad:empty{display:none}
 .line{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 12px}.line .note{margin:0 0 8px}
 .row{display:flex;gap:8px}.row input{flex:1;min-width:0}.links{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:4px}
 
-button{font:inherit;color:inherit;min-height:34px;padding:0 14px;border-radius:9px;border:1px solid var(--line);background:var(--card);transition:background-color .12s,border-color .12s}
+button{font:inherit;color:inherit;min-height:34px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);transition:background-color .12s,border-color .12s}
 button:hover{border-color:var(--edge)}button:active{filter:brightness(.94)}[aria-disabled=true]{opacity:.55}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.primary{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:600;min-height:44px;width:100%;border-radius:11px}.primary:hover{background:var(--acc2);border-color:var(--acc2)}
-footer>button,#askok{border-radius:11px}#askok{min-height:44px;width:100%}
-.link{border:0;background:none;padding:0;min-height:30px;margin-top:4px;color:var(--acc)}.link:hover{text-decoration:underline;text-underline-offset:3px}
+.primary{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:600;width:100%}.primary:hover{background:var(--acc2);border-color:var(--acc2)}
+footer>button,#askok{border-radius:12px;font-size:15px}#askok{min-height:46px;width:100%}
+.link{border:0;background:none;padding:0;min-height:30px;margin-top:4px;color:var(--acc);font-weight:500}.link:hover{text-decoration:underline;text-underline-offset:3px}
 
-input:not([type=checkbox]),textarea,select{width:100%;min-height:42px;color:inherit;background:var(--card);border:1px solid var(--edge);border-radius:10px;padding:9px 12px;font:14px/1.4 var(--mono);user-select:text}
-input:focus-visible,textarea:focus-visible{outline-offset:0;border-color:var(--acc)}
+input:not([type=checkbox]),textarea,select{width:100%;min-height:46px;color:inherit;background:var(--card);border:1px solid var(--edge);border-radius:12px;padding:10px 14px;font:14px/1.4 var(--mono);user-select:text}
+input:focus-visible,textarea:focus-visible{outline-offset:-1px;border-color:var(--acc)}
 select{font:inherit;padding-right:8px}textarea{font-size:12px;resize:none;display:block}::placeholder{color:var(--dim);opacity:1}
-[type=checkbox]{margin:2px 0 0;accent-color:var(--acc);width:17px;height:17px;flex:none}
-.check{display:flex;gap:11px;align-items:flex-start}.check small{display:block;font-size:13px;color:var(--dim)}
-#pastebox label,.add label{display:block;color:var(--dim);font-size:13px;margin:0 0 6px}.add{margin-top:12px}.row button{min-height:42px}
+[type=checkbox]{margin:0;accent-color:var(--acc);width:17px;height:17px;flex:none}
+#pastebox label,.add label{display:block;color:var(--dim);font-size:13px;margin:0 0 6px}.add{margin-top:12px}.row button{min-height:46px}
+/* On and off settings look like switches; they are still checkboxes */
+.check{display:flex;flex-direction:row-reverse;gap:14px;align-items:center;padding:12px 14px}.check span{flex:1}.check small{display:block;font-size:13px;color:var(--dim)}
+.check input{appearance:none;width:40px;height:24px;border-radius:12px;background:var(--edge);position:relative;transition:background-color .15s}
+.check input::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+.check input:checked{background:var(--acc)}.check input:checked::after{transform:translateX(16px);background:var(--accink)}
 
-#update{flex:none;margin:4px 24px 12px;padding:12px 14px;border-radius:12px;background:var(--sel);border:1px solid var(--acc)}#update p:first-child{font-weight:600}#update .row{margin-top:8px;flex-wrap:wrap;gap:4px 16px;align-items:center}#update .row button{min-height:32px}#update .row .link{margin:0}
-#upgo{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:600}progress{display:block;width:100%;height:8px;margin-top:10px;accent-color:var(--acc)}
-body:has(#work:not([hidden])) #update{display:none}.field.line{align-items:center}.field.line .note{width:100%;margin:0}.field.line .note:empty{display:none}
+/* Update line. It has its own place at the bottom of the window, also when it is empty, so nothing moves when it appears */
+body:has(#update[hidden])::after{content:"";flex:none;height:37px}
+#update{flex:none;min-height:37px;padding:4px 24px;background:var(--sel);border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+/* An offer waits until the key is delivered. A download in progress always shows */
+body:has(#work:not([hidden]) #result[hidden]) #update:not(.show),body:has(#work:not([hidden]) #result[hidden])::after{display:none}#upt{font-weight:600;font-size:13px;flex:1 1 auto}#uperr,#update progress{order:1;width:100%;margin:0}
+#update.show{padding-bottom:10px}#update .row{gap:4px 14px;align-items:center}#update .row button{min-height:28px;margin:0;font-size:13px}#update #upgo{padding:0 12px;border-radius:8px}
+#upgo{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:600}progress{display:block;height:8px;accent-color:var(--acc)}
+.field.line{align-items:center}.field.line .note{width:100%;margin:0}.field.line .note:empty{display:none}
 
 /* Choosing a key */
-#keys{max-height:264px;overflow:auto;padding:4px}#keys:empty{display:none}
-.key{display:grid;grid-template-columns:36px minmax(0,1fr) 20px;gap:0 12px;align-items:center;width:100%;padding:9px 10px;text-align:left;border:1px solid transparent;border-radius:9px;background:none}
+#keys{max-height:248px;overflow:auto;padding:4px}
+.key{display:grid;grid-template-columns:20px minmax(0,1fr);gap:0 12px;align-items:center;width:100%;min-height:52px;padding:7px 12px 7px 10px;text-align:left;border:1px solid transparent;border-radius:10px;background:none}
 .key:hover{background:var(--bg);border-color:transparent}.key:focus-visible{outline-offset:-2px}
-.tile{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;background:var(--bg);color:var(--dim)}.tile svg{width:20px;height:20px}
-.key .sub{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.key b{display:block;font-weight:600;overflow-wrap:anywhere}.key:not([aria-checked=true]) .dot svg{visibility:hidden}.sub{font-size:12px;color:var(--dim)}.sub code{font-size:11px}
-.dot{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--edge);display:grid;place-items:center;color:transparent}.dot svg{width:14px;height:14px;stroke-width:3}
-.key[aria-checked=true]{background:var(--sel)}.key[aria-checked=true] .tile{background:var(--acc);color:var(--accink)}.key[aria-checked=true] .dot{background:var(--acc);border-color:var(--acc);color:var(--accink)}
-.key[aria-checked=true] .sub{color:var(--ink)}
+.key b{display:block;font-weight:600;overflow-wrap:anywhere;text-wrap:balance}#askp,.intro p,.note,#keystatus{text-wrap:pretty}.sub{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--dim)}.sub code{font-size:11px}
+.key:not([aria-checked=true]) .fpr{display:none}
+.dot{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--edge);display:grid;place-items:center;color:transparent}.dot svg{width:14px;height:14px;stroke-width:3}.key:not([aria-checked=true]) .dot svg{visibility:hidden}
+.key[aria-checked=true]{background:var(--sel)}.key[aria-checked=true] .dot{background:var(--acc);border-color:var(--acc);color:var(--accink)}.key[aria-checked=true] .sub{color:var(--ink)}
+/* Room for the list while the app looks for keys, so the page does not jump */
+#keys:empty{height:112px;background:linear-gradient(var(--line),var(--line)) 46px 22px/110px 10px no-repeat,linear-gradient(var(--line),var(--line)) 46px 74px/150px 10px no-repeat,radial-gradient(circle,var(--line) 9px,transparent 10px) 14px 17px/20px 20px no-repeat,radial-gradient(circle,var(--line) 9px,transparent 10px) 14px 69px/20px 20px no-repeat,var(--card)}#form:has(#nokeys:not([hidden])) #keys{display:none}
 #recentbox{display:flex;gap:10px;align-items:baseline;margin-top:10px}#recentbox .note{margin:0}#recent{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
-#recent button{min-height:28px;padding:0 10px;font:12px var(--mono);border-radius:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-
-/* The key on its way to the server */
-#route{display:grid;grid-template-columns:minmax(0,132px) minmax(24px,1fr) minmax(0,132px);align-items:start;padding:16px 0 4px}
-.stop{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12px;text-align:center;color:var(--dim)}.stop span{max-width:100%;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.stop i{width:60px;height:60px;border-radius:16px;display:grid;place-items:center;background:var(--acc);color:var(--accink)}.stop svg{width:34px;height:34px}
-.to i{background:var(--card);color:var(--dim);box-shadow:inset 0 0 0 1.5px var(--edge);transition:background-color .35s,color .35s}.there .to i{background:var(--acc);color:var(--accink);box-shadow:none}
-.way{height:60px;margin:0 -24px;position:relative}.way::before{content:"";position:absolute;left:0;right:0;top:29px;border-top:2px dashed var(--edge)}
-.way b{position:absolute;left:0;top:29px;height:2px;width:0;background:var(--acc)}.there .way b{width:100%;transition:width .5s ease-out}
-.going .way b{top:25px;width:10px;height:10px;border-radius:50%;animation:go 1.6s ease-in-out infinite}@keyframes go{from{left:0}to{left:calc(100% - 10px)}}
-
-ol,ul{list-style:none;margin:0;padding:0}
-#steps{display:flex;flex-direction:column;gap:12px}#steps:empty{display:none}li{display:flex;gap:12px;align-items:center}
-li>i{width:22px;height:22px;flex:none;border-radius:50%;display:grid;place-items:center;font:700 13px/1 var(--ui);color:var(--bg)}
-.run>i{border:2.5px solid var(--line);border-top-color:var(--acc);animation:s .8s linear infinite}.ok>i{background:var(--acc);color:var(--accink)}.ok>i::after{content:"✓"}
-.warn>i{background:var(--warn)}.fail>i{background:var(--bad)}.warn>i::after,.fail>i::after{content:"!"}
-@keyframes s{to{transform:rotate(1turn)}}
-
-#ask,#result{display:flex;flex-direction:column;gap:12px}#ask h2{margin:0;font-size:17px}#result h2{margin:0;font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.015em}#ask p,#result>p{color:var(--dim)}#askp{overflow-wrap:anywhere}
-code,pre{font:12px/1.5 var(--mono);user-select:text;overflow-wrap:anywhere}#fp{background:var(--bg);border-radius:9px;padding:10px 12px}
-.secret{position:relative}.secret input{padding-right:76px}.secret button{position:absolute;right:5px;top:5px;min-height:32px;padding:0 10px;border:0;background:none;color:var(--acc);font-size:13px}
-#cmd{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px}#cmd code{flex:1;font-size:14px}
-summary{color:var(--dim)}pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;max-height:150px;overflow:auto}
-
-.broken .to i{box-shadow:inset 0 0 0 2px var(--bad);color:var(--bad)}.broken .way::after{content:"\00d7";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:0 6px;background:var(--bg);color:var(--bad);font:700 22px/1 var(--ui)}
-/* While the app waits for an answer, nothing else should look busy */
-#work:has(#ask:not([hidden])) .run{display:none}#work:not(:has(#steps li:not(.run))):has(#ask:not([hidden])) #steps{display:none}
-#ask.odd{border:2px solid var(--warn)}.odd #askh{color:var(--warn)}
-
-/* Errors and missing keys */
+#recent button{min-height:28px;padding:0 11px;font:12px var(--mono);border-radius:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 :is(#server,#pub)[aria-invalid]{border-color:var(--bad);outline-color:var(--bad)}
-#form:has(#nokeys:not([hidden])) #keystatus{color:var(--ink);font-size:14px}#setuphelp{border-color:var(--acc);color:var(--acc);font-weight:600}
+/* No keys: say it in a box, with the way out inside */
+#form:has(#nokeys:not([hidden])) #keystatus{color:var(--ink);font-size:14px;width:100%;margin:0;padding:14px 16px 62px;background:var(--warnbg);border:1px solid var(--warn);border-radius:14px}
+#nokeys{position:relative;margin:-54px 16px 24px}#nokeys button{min-height:38px}#setuphelp{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:600}
 #form:has(#pastebox:not([hidden])) :is(#keystatus,#nokeys){display:none}
 
+/* Progress, questions and result */
+ol,ul{list-style:none;margin:0;padding:0}
+#steps{display:flex;flex-direction:column;gap:14px}#steps:empty{display:none}li{display:flex;gap:12px;align-items:center}#steps li{position:relative}
+#steps li+li::before{content:"";position:absolute;left:10px;top:-14px;height:14px;border-left:2px solid var(--line)}
+li>i{width:22px;height:22px;flex:none;border-radius:50%;display:grid;place-items:center;font:700 13px/1 var(--ui);color:var(--bg)}
+.run>i{border:2.5px solid var(--line);border-top-color:var(--acc);animation:s .8s linear infinite}.ok>i{background:var(--acc);color:var(--accink)}.ok>i::after{content:"✓"}
+.warn>i{background:var(--warn)}.fail>i{background:var(--bad)}.warn>i::after,.fail>i::after{content:"!"}@keyframes s{to{transform:rotate(1turn)}}
+#ask,#result{display:flex;flex-direction:column;gap:12px}#ask h2{margin:0;font-size:18px}#result h2{margin:0;font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-.02em}#ask p,#result>p{color:var(--dim)}#askp{overflow-wrap:anywhere}
+code,pre{font:12px/1.5 var(--mono);user-select:text;overflow-wrap:anywhere}#fp{background:var(--bg);border-radius:10px;padding:10px 12px}
+.secret{position:relative}.secret input{padding-right:76px}.secret button{position:absolute;right:6px;top:6px;min-height:34px;padding:0 10px;border:0;background:none;color:var(--acc);font-size:13px;font-weight:500}
+#cmd{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px}#cmd code{flex:1;font-size:15px}#cmdc{background:var(--sel);border-color:transparent;color:var(--acc);font-weight:600;min-height:38px}#cmdc:hover{border-color:var(--acc)}
+#result[hidden]~#det{display:none}summary{color:var(--dim)}pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0;max-height:150px;overflow:auto}
+/* While the app waits for an answer, nothing else should look busy */
+#work:has(#ask:not([hidden])) .run{display:none}#work:not(:has(#steps li:not(.run))):has(#ask:not([hidden])) #steps{display:none}
+#ask.odd{border:2px solid var(--warn);background:var(--warnbg)}.odd #askh{color:var(--warn)}.odd #askp{color:var(--ink)!important}.odd #fp{background:var(--card)}
+
 /* Guide */
-.intro h1{margin-bottom:8px}.intro p{color:var(--dim)}#guide section>.note:not(:last-child){margin:0 0 10px}#guide section>.note:last-child{margin:0}h2+.note{margin-top:-4px}
+.intro h1{margin-bottom:6px}.intro p{color:var(--dim)}#guide section>.note:not(:last-child){margin:0 0 10px}#guide section>.note:last-child{margin:0}h2+.note{margin-top:-4px}
 #checks:empty{display:none}#checks li{align-items:flex-start;padding:12px 14px}#checks li+li,.list li+li,#svaults label+label{border-top:1px solid var(--line)}
 #checks div{flex:1;min-width:0}#checks b{font-weight:600;line-height:22px}#checks p{color:var(--dim);font-size:13px}#checks button{margin-top:8px}#checks .ok button{display:none}#addbox{scroll-margin-bottom:110px}
 
 /* Settings */
-#svnote{margin:-4px 0 10px}#svaults label{display:flex;flex-wrap:wrap;align-items:center;gap:11px;padding:10px 14px}#svaults input{margin:0}#svaults span{flex:1}#svaults small{font-size:12px;color:var(--acc)}
-.field{padding:14px;border-bottom:1px solid var(--line)}.field label{display:block;margin-bottom:6px}.card>.check{padding:14px}
-.list li{padding:6px 6px 6px 14px;gap:8px;min-height:44px;font:13px var(--mono)}.list span{flex:1;overflow-wrap:anywhere}.list button{font:13px var(--ui)}.list .empty{color:var(--dim);font:13px var(--ui)}
+#settings{gap:26px}#svnote{margin:-4px 0 10px}#svaults label{display:flex;flex-wrap:wrap;align-items:center;gap:11px;padding:10px 14px}#svaults span{flex:1}#svaults small{font-size:12px;font-weight:600;color:var(--acc);background:var(--sel);border-radius:9px;padding:1px 8px}
+.field{padding:14px;border-bottom:1px solid var(--line)}.field label{display:block;margin-bottom:6px}
+.list li{padding:6px 6px 6px 14px;gap:8px;min-height:46px;font:13px var(--mono)}.list span{flex:1;overflow-wrap:anywhere}.list button{font:13px var(--ui);border-color:transparent;background:none;color:var(--acc)}.list button:hover{background:var(--sel)}.list .empty{color:var(--dim);font:13px var(--ui)}
 
-@media(max-height:560px){#update{padding:8px 12px;margin-bottom:8px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}#update .row{margin:0}#uperr,progress{width:100%;margin:0}main{gap:14px}#keys{max-height:150px}#route{padding:0}.stop{gap:2px}.stop i{width:36px;height:36px;border-radius:10px}.stop svg{width:22px;height:22px}.way{height:36px;margin:0 -36px}.way::before,.way b{top:17px}.going .way b{top:13px}footer{padding:8px 24px 12px}.pad{padding:12px}#ask{gap:8px}}
-@media(max-width:459px){.key .sub{white-space:normal;overflow-wrap:anywhere}}
-@media(max-height:560px){#work:has(#ask:not([hidden])) :is(.stop i,.way b){display:none}#work:has(#ask:not([hidden])) .way{height:18px;margin:0 8px}#work:has(#ask:not([hidden])) .way::before{top:8px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}.run>i{animation-duration:3s}.going .way b{animation:none;left:calc(50% - 5px)}}
+/* Small windows, zoom and other needs */
+@media(max-width:459px){.key .sub{white-space:normal;overflow-wrap:anywhere}#update{padding:4px 14px;gap:4px 10px}#update .row{gap:4px 10px}#update #upt,#update .row button{font-size:12px}#update #upgo{padding:0 10px}}
+@media(max-height:700px){body:not(:has(#work:not([hidden]))) #route{display:none}}
+@media(max-height:560px){header{height:44px}#nav{top:7px}main{gap:14px;padding-top:12px}#keys{max-height:132px}footer{padding:6px 24px 6px}.pad{padding:12px}#ask{gap:8px}
+body:has(#work:not([hidden])){--t:36px}body:has(#work:not([hidden])) #route{padding:0 24px 10px}.stop{gap:3px;font-size:12px}#route .to i::after{width:16px;height:16px;right:-6px;bottom:-4px;border-width:2px;font-size:8px}
+body:has(#ask:not([hidden])) .stop i,body:has(#ask:not([hidden])) .way b{display:none}body:has(#ask:not([hidden])) .way{height:17px;margin:0 8px}}
+@media(prefers-reduced-motion:reduce){*,::before,::after{transition:none!important}main,.there .to i::after{animation:none!important}.run>i{animation-duration:3s}.going .way b{animation:none;left:calc(50% - 5px)}}
+@media(max-width:399px){.way{margin:0 -6px}#form:has(#nokeys:not([hidden])) #keystatus{padding:12px 14px}#nokeys{margin:8px 0 0;flex-wrap:wrap}}
 @media(max-height:400px),(max-width:399px){header{height:auto;min-height:44px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:6px}#nav{position:static}}
-@media(max-height:400px),(max-width:300px){footer{position:static}#keys{max-height:none}.pair{flex-direction:column}}
-@media(max-width:300px){.key{grid-template-columns:minmax(0,1fr) 20px}.tile{display:none}#recentbox{flex-direction:column;gap:4px}#recent button{white-space:normal;overflow-wrap:anywhere}}
-@media(forced-colors:active){.key[aria-checked=true]{border:3px solid Highlight}.stop i,.tile{border:1px solid}.ok>i,.warn>i,.fail>i{border:1px solid}.way b{background:Highlight}}
+@media(max-height:400px),(max-width:300px){body{height:auto;min-height:100vh}main{flex:1 0 auto;overflow:visible}body:has(#update[hidden])::after{display:none}footer{position:static}footer::before{display:none}#keys{max-height:none}.pair{flex-direction:column}}
+@media(max-width:300px){#recentbox{flex-direction:column;gap:4px}#recent button{white-space:normal;overflow-wrap:anywhere}}
+@media(forced-colors:active){header,#route{border-bottom:1px solid}#route{border-top:0}.key[aria-checked=true]{border:3px solid Highlight}.stop i,.ok>i,.warn>i,.fail>i{border:1px solid}.way b{background:Highlight}.check input{appearance:auto;width:17px;height:17px}.check input::after,footer::before{display:none}}

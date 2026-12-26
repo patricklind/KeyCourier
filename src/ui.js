@@ -3,6 +3,14 @@ let keys = [], sel = -1, loadNo = 0, loading = false, from = 'form', pasting = f
 function pick(n, focus) {
   sel = n;
   [...$('keys').children].forEach((b, i) => { b.setAttribute('aria-checked', i === n); b.tabIndex = i === n ? 0 : -1; if (i === n && focus) b.focus(); });
+  draw();
+}
+// The line at the top follows the choices on the form. While a key is on its way, it keeps what was sent
+function draw() {
+  if (running || !$('work').hidden) return;
+  const g = !$('guide').hidden, k = !g && !pasting && keys[sel], s = !g && $('server').value.trim();
+  $('rkey').textContent = $('rkey').title = k ? k.name : 'Your key'; $('rserver').textContent = $('rserver').title = s || 'Your server';
+  $('rserver').parentNode.classList.toggle('blank', !s);
 }
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const icon = id => { const n = 'http://www.w3.org/2000/svg', s = document.createElementNS(n, 'svg'), u = document.createElementNS(n, 'use'); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '#i-' + id); s.append(u); return s; };
@@ -18,7 +26,7 @@ async function loadKeys() {
   const old = keys[sel] && keys[sel].key, had = $('keys').contains(document.activeElement);
   loading = false; keys = r.keys;
   $('keys').replaceChildren(...keys.map((k, n) => {
-    const b = el('button', 'key', el('span', 'tile', icon('key')), el('span', '', el('b', '', k.name), el('span', 'sub', k.vault + ' · ' + k.type.replace('ssh-', '') + ' · ', el('code', '', k.fp))), el('span', 'dot', icon('check')));
+    const b = el('button', 'key', el('span', 'dot', icon('check')), el('span', '', el('b', '', k.name), el('span', 'sub', k.vault + ' · ' + k.type.replace('ssh-', ''), el('span', 'fpr', ' · ', el('code', '', k.fp)))));
     b.type = 'button'; b.setAttribute('role', 'radio');
     b.onclick = () => { pick(n); clear(); };
     b.onkeydown = e => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); clear(); pick((n + d + keys.length) % keys.length, true); } };
@@ -32,39 +40,44 @@ async function loadKeys() {
 }
 async function loadServers() {
   const s = await api.servers();
-  $('recent').replaceChildren(...s.slice(0, 6).map(x => { const b = document.createElement('button'); b.type = 'button'; b.textContent = x; b.onclick = () => { $('server').value = x; $('server').focus(); clear(); }; return b; }));
+  $('recent').replaceChildren(...s.slice(0, 6).map(x => { const b = document.createElement('button'); b.type = 'button'; b.textContent = x; b.onclick = () => { $('server').value = x; $('server').focus(); clear(); draw(); }; return b; }));
   $('recentbox').hidden = !s.length;
 }
 $('retry').onclick = async () => { await loadKeys(); const a = document.activeElement; if (keys.length && (a === document.body || a === $('retry'))) pick(sel, true); }; // the button is gone now, but never take focus from another field
 $('paste').onclick = () => {
   pasting = !pasting; clear(); $('pastebox').hidden = !pasting; $('keys').hidden = pasting;
-  $('paste').textContent = pasting ? 'Choose from the list instead' : 'Paste a public key instead'; if (pasting) $('pub').focus();
+  $('paste').textContent = pasting ? 'Choose from the list instead' : 'Paste a public key instead'; if (pasting) $('pub').focus(); draw();
 };
-$('server').oninput = $('pub').oninput = () => clear();
+$('server').oninput = $('pub').oninput = () => { clear(); draw(); };
 $('server').onkeydown = e => { if (e.key === 'Enter') $('go').click(); };
 $('go').onclick = async () => {
   if (running) return;
-  const raw = pasting ? $('pub').value : keys[sel] ? keys[sel].key : '', c = await api.check($('server').value, raw);
+  // What was chosen when the button was clicked, also if the list changes meanwhile
+  const k = pasting ? null : keys[sel], server = $('server').value.trim(), raw = pasting ? $('pub').value : k ? k.key : '', c = await api.check(server, raw);
   if (!c.key && !pasting && loading) { fail($('nokeys'), 'Wait, the app is still looking for keys.'); return; }
   if (!c.key) { (pasting ? $('pub') : $('keys').children[sel] || $('retry')).focus(); fail(pasting ? $('pub') : $('nokeys'), pasting ? 'That does not look like a public SSH key. It usually starts with ssh-ed25519 or ssh-rsa.' : keys.length ? 'Choose a key first.' : 'There is no key yet. Click Try again, or paste a public key.'); return; }
   if (c.server) { fail($('server'), c.server); $('server').focus(); return; }
-  if (running) return; running = true;
+  if (running || $('form').hidden) return; running = true; // Settings may have opened meanwhile
   $('form').hidden = $('nav').hidden = true; $('work').hidden = false; $('steps').replaceChildren(); $('route').className = 'going';
-  $('rkey').textContent = $('rkey').title = pasting || !keys[sel] ? 'Your key' : keys[sel].name; $('rserver').textContent = $('rserver').title = $('server').value.trim(); $('result').hidden = $('again').hidden = true; $('cancel').hidden = false;
+  $('rkey').textContent = $('rkey').title = k ? k.name : 'Your key'; $('rserver').title = server; $('rserver').parentNode.classList.remove('blank');
+  $('rserver').replaceChildren(...server.split(/(?<=@)/).flatMap((x, i) => i ? [document.createElement('wbr'), x] : [x])); // a long name breaks after the @
+  $('result').hidden = $('again').hidden = true; $('cancel').hidden = false;
   head('work');
-  const r = await api.copy({ key: raw, server: $('server').value, setup: $('setup').checked, agent: pasting || !keys[sel] ? '' : keys[sel].agent });
+  const r = await api.copy({ key: raw, server, setup: $('setup').checked, agent: k ? k.agent : '' });
   running = false; $('route').classList.remove('going'); $('cancel').classList.remove('primary'); if (!r.ok && !r.copied) $('route').className = 'broken'; $('ask').hidden = true; $('pw').value = '';
   for (const li of $('steps').querySelectorAll('.run')) { li.className = 'warn'; if (r.cancelled) li.lastChild.textContent = 'Login was not tested'; }
   if (r.cancelled && !r.copied) return back();
   if (r.cancelled) r.message = 'The key is on the server, but the login was not tested because you cancelled.';
   $('cancel').hidden = true; $('result').hidden = false; $('again').hidden = false; fixed = r.ok;
   $('rh').textContent = r.ok ? 'Done' : r.copied ? 'Almost done' : 'That did not work';
-  $('rp').textContent = r.command ? 'You can now log in from Terminal with:' : r.message;
+  $('rp').textContent = r.command ? 'You can now log in without a password. Open Terminal, paste this and press ' + (api.win ? 'Enter' : 'Return') + ':' : r.message;
   $('cmd').hidden = !r.command; $('cmdt').textContent = r.command || '';
   $('det').hidden = !r.detail; $('det').open = false; $('dett').textContent = r.detail || '';
-  $('again').textContent = r.ok ? 'Add another server' : 'Back'; $('rh').focus();
+  $('again').textContent = r.ok ? 'Add another server' : 'Go back and try again';
+  if (!$('update').hidden && !updating) showOffer(); // found while the app worked, so it was not read aloud
+  $('rh').focus();
 };
-function back() { clear(); $('work').hidden = true; $('form').hidden = $('nav').hidden = false; if (fixed) $('server').value = ''; fixed = false; loadServers(); $('server').focus(); }
+function back() { clear(); $('work').hidden = true; $('route').className = ''; $('form').hidden = $('nav').hidden = false; if (fixed) $('server').value = ''; fixed = false; draw(); loadServers(); $('server').focus(); }
 $('again').onclick = back; $('cancel').onclick = () => api.cancel();
 const clip = (b, t) => { const o = b.textContent; let timer; return async () => { await api.clip($(t).textContent); b.textContent = $('said').textContent = 'Copied'; clearTimeout(timer); timer = setTimeout(() => { b.textContent = o; $('said').textContent = ''; }, 1200); }; };
 $('cmdc').onclick = clip($('cmdc'), 'cmdt'); $('detc').onclick = clip($('detc'), 'dett');
@@ -112,23 +125,25 @@ async function check() {
 $('addopen').onclick = () => { $('addbox').hidden = !$('addbox').hidden; $('addopen').setAttribute('aria-expanded', !$('addbox').hidden); if (!$('addbox').hidden) { $('addbox').scrollIntoView({ block: 'end' }); $('addt').focus({ preventScroll: true }); } };
 $('addbox').onsubmit = async e => { e.preventDefault(); const m = await api.addAgent($('addt').value); $('adderr').textContent = m; if (!m) { $('addt').value = ''; $('addbox').hidden = true; $('addopen').setAttribute('aria-expanded', false); $('addopen').focus(); check(); } };
 $('setuphelp').onclick = () => { guide(); check(); };
-function guide() { if (running) return; $('form').hidden = $('work').hidden = $('settings').hidden = $('nav').hidden = true; $('guide').hidden = false; head('guide'); }
+function guide() { if (running) return; $('form').hidden = $('work').hidden = $('settings').hidden = $('nav').hidden = true; $('guide').hidden = false; draw(); head('guide'); }
+// One press or click forgets one item. The next button takes its place, so a held key or a double-click must not reach it
 function savedList(id, items, empty, kind) {
   $(id).replaceChildren(...(items.length ? items : [null]).map(x => {
     const li = document.createElement('li'), t = document.createElement('span'); t.textContent = x === null ? empty : x; li.append(t);
     if (x === null) li.className = 'empty';
-    else { const b = document.createElement('button'); b.textContent = 'Forget'; b.setAttribute('aria-label', 'Forget ' + x); b.onclick = async () => { const n = [...$(id).children].indexOf(li); drawSaved(await api.forget(kind, x)); const l = $(id).querySelectorAll('button'); (l[Math.min(n, l.length - 1)] || $(kind === 'agent' ? 'sagenth' : 'sservh')).focus(); }; li.append(b); }
+    else { const b = document.createElement('button'); b.textContent = 'Forget'; b.setAttribute('aria-label', 'Forget ' + x); b.onkeydown = e => { if (e.repeat) e.preventDefault(); }; b.onclick = async e => { if (e.detail > 1) return; const n = [...$(id).children].indexOf(li); drawSaved(await api.forget(kind, x)); const l = $(id).querySelectorAll('button'); (l[Math.min(n, l.length - 1)] || $(kind === 'agent' ? 'sagenth' : 'sservh')).focus(); }; li.append(b); }
     return li;
   }));
 }
-function drawSaved(s) { savedList('sservers', s.servers, 'None yet', 'server'); savedList('sagents', s.agents, 'None. The app finds most of them itself.', 'agent'); $('sclear').hidden = !s.servers.length; }
+const saveError = r => { $('sfail').textContent = r.error || ''; return !r.error; }, set = async o => saveError(await api.setSettings(o));
+function drawSaved(s) { saveError(s); savedList('sservers', s.servers, 'None yet', 'server'); savedList('sagents', s.agents, 'None. The app finds most of them itself.', 'agent'); $('sclear').hidden = !s.servers.length; }
 async function drawVaults() {
   const l = await api.vaultChoices();
   $('svaults').replaceChildren(...l.map(v => {
     const la = document.createElement('label'), c = document.createElement('input'), n = document.createElement('span');
     c.type = 'checkbox'; c.value = v.id; c.checked = v.on; n.textContent = v.name; la.append(c, n);
     if (v.found) { const f = document.createElement('small'); f.textContent = 'Found'; la.append(f); }
-    c.onchange = async () => { vaultNote(); await api.setSettings({ vaults: chosen() }); };
+    c.onchange = async () => { vaultNote(); await set({ vaults: chosen() }); };
     return la;
   }));
   vaultNote();
@@ -139,11 +154,16 @@ function vaultNote() {
   $('svnote').textContent = api.win ? 'Choose the ones you use, so the help fits them. Windows can only use one SSH agent at a time, so only turn it on in one.'
     : n ? 'The app only gets keys from the ' + (n === 1 ? 'one you chose' : n + ' you chose') + ', plus agents it does not recognize. Clear all checkboxes to use them all.' : 'None selected, so the app gets keys from all of them. Select one or more to use only those.';
 }
+let opening = false;
 async function openSettings() {
-  if (running || !$('settings').hidden) return;
-  const s = await api.settings(); if (running) return;
+  if (running || opening || !$('settings').hidden) return;
+  opening = true; try { await showSettings(); } finally { opening = false; }
+}
+async function showSettings() {
+  const s = await api.settings();
   $('suser').value = s.user; $('stheme').value = s.theme; $('ssetup').checked = s.setup; $('supdates').checked = s.updates; $('supnote').textContent = ''; $('sversion').textContent = 'Version ' + s.version;
   $('saddt').value = $('sadderr').textContent = ''; drawSaved(await api.saved()); await drawVaults(); userNote();
+  if (running) return; // a key was sent off while this loaded
   from = ['guide', 'work'].find(id => !$(id).hidden) || 'form'; // go back there afterwards
   $('form').hidden = $('work').hidden = $('guide').hidden = $('nav').hidden = true; $('settings').hidden = false; $('settings').scrollTop = 0; head('settings');
 }
@@ -151,43 +171,53 @@ const userOk = () => !$('suser').value.trim() || /^[A-Za-z0-9_][\w.-]*$/.test($(
 function userNote() { const ok = userOk(); $('snote').className = ok ? 'note' : 'bad'; $('suser').setAttribute('aria-invalid', !ok); $('snote').textContent = ok ? 'Used when you only enter the server’s address.' : 'A username can only have letters, numbers, periods, hyphens and _.'; }
 async function closeSettings() {
   if (!userOk()) return $('suser').focus();
-  hint($('suser').value.trim()); await api.setSettings({ user: $('suser').value.trim() });
+  hint($('suser').value.trim()); const told = $('sfail').textContent; if (!await set({ user: $('suser').value.trim() }) && !told) return; // say it once, but never lock the user in
   $('settings').hidden = true;
   if (from === 'form') return leave();
   $(from).hidden = false; head(from); if (from === 'guide') check();
 }
 $('opensettings').onclick = openSettings; api.onSettings(async u => { await openSettings(); if (u && !$('settings').hidden) { $('suph').scrollIntoView(); $('scheck').focus(); $('scheck').click(); } }); $('sdone').onclick = closeSettings;
 $('suser').oninput = userNote; $('suser').onkeydown = e => { if (e.key === 'Enter') closeSettings(); };
-$('stheme').onchange = () => api.setSettings({ theme: $('stheme').value }); $('ssetup').onchange = () => { $('setup').checked = $('ssetup').checked; api.setSettings({ setup: $('ssetup').checked }); };
+$('stheme').onchange = () => set({ theme: $('stheme').value }); $('ssetup').onchange = () => { $('setup').checked = $('ssetup').checked; set({ setup: $('ssetup').checked }); };
 let sure = false; const unsure = () => { sure = false; $('sclear').textContent = 'Forget all servers'; };
 $('sclear').onblur = () => { unsure(); $('said').textContent = ''; };
 $('sclear').onkeydown = e => { if (e.repeat) e.preventDefault(); }; // a held key or a double-click is not a second answer
 $('sclear').onclick = async e => { if (e.detail > 1) return; if (!sure) { sure = true; $('sclear').textContent = $('said').textContent = 'Click again to forget them all'; return; } unsure(); $('said').textContent = ''; drawSaved(await api.forget('server', null)); $('sservh').focus(); };
 $('saddbox').onsubmit = async e => { e.preventDefault(); const m = await api.addAgent($('saddt').value); $('sadderr').textContent = m; if (!m) { $('saddt').value = ''; drawSaved(await api.saved()); drawVaults(); } };
-$('supdates').onchange = () => api.setSettings({ updates: $('supdates').checked });
+$('supdates').onchange = () => set({ updates: $('supdates').checked });
 $('scheck').onclick = async () => {
   if ($('scheck').getAttribute('aria-disabled') === 'true') return;
   $('scheck').setAttribute('aria-disabled', 'true'); $('supnote').textContent = 'Looking…';
   const r = await api.checkUpdate(); $('scheck').setAttribute('aria-disabled', 'false');
-  $('supnote').textContent = r.error || (r.version ? 'Version ' + r.version + ' is ready. Click Update at the top.' : 'You have the newest version.');
+  $('supnote').textContent = r.error || (r.busy ? 'The update is already on its way.' : r.version ? 'Click Update at the bottom of the window.' : 'You have the newest version.');
 };
-let updating = false;
-api.onUpdate(v => { if (updating) return; $('upt').textContent = 'KeyCourier ' + v + ' is ready'; $('uperr').textContent = ''; $('update').hidden = false; });
+let updating = false, offer = '';
+const showOffer = () => { $('upt').textContent = ''; setTimeout(() => { if (!updating) $('upt').textContent = offer; }, 50); };
+// The line is shown before it gets its text, because some screen readers only read changes in what is already visible
+api.onUpdate(v => {
+  if (updating) return; $('uperr').textContent = ''; $('update').hidden = !v; if (!v) return;
+  offer = 'KeyCourier ' + v + ' is ready'; showOffer();
+});
 api.onUpdateProgress(n => { $('upbar').value = n; });
 $('upnews').onclick = () => api.updateNews();
-$('uplater').onclick = () => { $('update').hidden = true; const m = ['settings', 'guide', 'form'].find(id => !$(id).hidden); if (m) head(m); };
-$('upgo').onclick = async () => {
-  if (updating) return; updating = true; const t = $('upt').textContent;
-  $('uperr').textContent = ''; $('upt').textContent = 'Downloading the update…'; $('upbar').value = 0; $('upbar').hidden = false; $('upgo').setAttribute('aria-disabled', 'true'); $('uplater').hidden = true;
-  const m = await api.installUpdate();
-  if (!m) { $('upt').textContent = 'The installer is opening, and KeyCourier closes. Follow the installer.'; return; }
-  updating = false; $('upt').textContent = t; $('uperr').textContent = m; $('upbar').hidden = true; $('upgo').setAttribute('aria-disabled', 'false'); $('uplater').hidden = false;
+$('uplater').onclick = () => { if (updating) return api.cancelUpdate(); $('update').hidden = true; if (!$('settings').hidden) $('suph').focus({ preventScroll: true }); else if (!$('form').hidden) $('server').focus(); else if (!$('guide').hidden) head('guide'); else ($('result').hidden ? $('cancel') : $('rh')).focus(); };
+$('upgo').onkeydown = e => { if (e.repeat) e.preventDefault(); }; // a double-click on Cancel must not start it again
+$('upgo').onclick = async e => {
+  if (updating || e.detail > 1) return; updating = true; const had = document.activeElement === $('upgo');
+  $('uperr').textContent = ''; $('upt').textContent = 'Downloading the update…'; $('upbar').value = 0; $('upbar').hidden = false;
+  $('uplater').textContent = 'Cancel update'; $('update').classList.add('show');
+  if (had) $('uplater').focus(); $('upgo').hidden = $('upnews').hidden = true; // moved first, or the keyboard focus would be lost
+  const r = await api.installUpdate(), at = document.activeElement === $('uplater');
+  if (r.ok) { $('upt').textContent = 'The installer is opening, and KeyCourier closes. Follow the installer.'; if (at) { $('upt').tabIndex = -1; $('upt').focus(); } $('upbar').hidden = $('uplater').hidden = true; return; }
+  updating = false; $('upt').textContent = offer; $('uperr').textContent = r.message || ''; $('upbar').hidden = true; $('upgo').hidden = $('upnews').hidden = false;
+  $('uplater').textContent = 'Later'; if (at) $('upgo').focus();
+  if (!r.message) $('update').classList.remove('show'); // an error stays in view, also while the app works
 };
 $('choose').onclick = openSettings;
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === ',') { e.preventDefault(); openSettings(); } else if (e.key === 'Escape' && !$('settings').hidden) closeSettings(); });
 api.settings().then(s => { $('setup').checked = s.setup; hint(s.user); });
 function hint(u) { $('server').placeholder = u ? '192.168.1.10' : 'root@192.168.1.10'; $('shint').textContent = u ? 'The address is enough. The username is ' + u + ' unless you write another.' : 'Your username, @ and the server’s address.'; }
-function leave() { try { localStorage.setItem('set', '1'); } catch {} $('guide').hidden = true; $('nav').hidden = $('form').hidden = false; loadKeys(); loadServers(); $('server').focus(); }
+function leave() { try { localStorage.setItem('set', '1'); } catch {} $('guide').hidden = true; $('nav').hidden = $('form').hidden = false; draw(); loadKeys(); loadServers(); $('server').focus(); }
 $('help').onclick = () => { guide(); check(); }; $('recheck').onclick = check; $('next').onclick = leave;
 let seen = false; try { seen = localStorage.getItem('set'); } catch {}
 if (seen) leave(); else { guide(); check(); }
