@@ -25,14 +25,22 @@ Needs a Mac with Docker and Apple’s command line tools (`xcode-select --instal
 bash build/build.sh all
 ```
 
-This runs three steps, which can also be run one at a time in this order:
+This runs these steps, which can also be run one at a time in this order:
 
 | Step | What it does |
 |---|---|
 | `apps` | Builds the apps and the Windows installer in a Linux container |
 | `mac` | Signs the Mac apps locally (not approved by Apple), makes the .pkg and checks its contents |
 | `dmg` | Puts the .pkg and the guide in a .dmg |
+| `sums` | Writes the checksums and copies the guides |
+| `sign` | Signs `update.json`, which tells installed apps about the new version |
 
-The result is in `out/`: `KeyCourier.dmg`, `KeyCourier-Setup.exe`, `Mac-guide.html`, `Windows-guide.html` and `SHA256SUMS.txt`. Upload all five to the GitHub release. Run `apps` again after every change in `src/`; the other steps stop if the app is outdated.
+The result is in `out/`: `KeyCourier.dmg`, `KeyCourier.pkg`, `update.json`, `KeyCourier-Setup.exe`, `Mac-guide.html`, `Windows-guide.html` and `SHA256SUMS.txt`. Upload all seven to a GitHub release with the tag `v` and the version number, and mark it as the latest. Installed apps look for `update.json` there. Run `apps` again after every change in `src/`; the other steps stop if the app is outdated.
+
+## The key for updates
+
+Installed apps only accept updates signed with the private key in `~/Library/Application Support/KeyCourier Signing/update-key.pem` (or the file in `SIGN_KEY`). The matching public key is in `src/update.js`. Never put the private key in Git, and keep a copy in a safe place. If it is lost, everyone must install the next version by hand.
+
+## Version number
 
 The version number comes from `src/package.json`. Change it in `package.json` too, so the two match.

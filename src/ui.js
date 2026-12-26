@@ -142,7 +142,7 @@ function vaultNote() {
 async function openSettings() {
   if (running || !$('settings').hidden) return;
   const s = await api.settings(); if (running) return;
-  $('suser').value = s.user; $('stheme').value = s.theme; $('ssetup').checked = s.setup; $('sversion').textContent = 'Version ' + s.version;
+  $('suser').value = s.user; $('stheme').value = s.theme; $('ssetup').checked = s.setup; $('supdates').checked = s.updates; $('supnote').textContent = ''; $('sversion').textContent = 'Version ' + s.version;
   $('saddt').value = $('sadderr').textContent = ''; drawSaved(await api.saved()); await drawVaults(); userNote();
   from = ['guide', 'work'].find(id => !$(id).hidden) || 'form'; // go back there afterwards
   $('form').hidden = $('work').hidden = $('guide').hidden = $('nav').hidden = true; $('settings').hidden = false; $('settings').scrollTop = 0; head('settings');
@@ -156,7 +156,7 @@ async function closeSettings() {
   if (from === 'form') return leave();
   $(from).hidden = false; head(from); if (from === 'guide') check();
 }
-$('opensettings').onclick = openSettings; api.onSettings(openSettings); $('sdone').onclick = closeSettings;
+$('opensettings').onclick = openSettings; api.onSettings(async u => { await openSettings(); if (u && !$('settings').hidden) { $('suph').scrollIntoView(); $('scheck').focus(); $('scheck').click(); } }); $('sdone').onclick = closeSettings;
 $('suser').oninput = userNote; $('suser').onkeydown = e => { if (e.key === 'Enter') closeSettings(); };
 $('stheme').onchange = () => api.setSettings({ theme: $('stheme').value }); $('ssetup').onchange = () => { $('setup').checked = $('ssetup').checked; api.setSettings({ setup: $('ssetup').checked }); };
 let sure = false; const unsure = () => { sure = false; $('sclear').textContent = 'Forget all servers'; };
@@ -164,6 +164,25 @@ $('sclear').onblur = () => { unsure(); $('said').textContent = ''; };
 $('sclear').onkeydown = e => { if (e.repeat) e.preventDefault(); }; // a held key or a double-click is not a second answer
 $('sclear').onclick = async e => { if (e.detail > 1) return; if (!sure) { sure = true; $('sclear').textContent = $('said').textContent = 'Click again to forget them all'; return; } unsure(); $('said').textContent = ''; drawSaved(await api.forget('server', null)); $('sservh').focus(); };
 $('saddbox').onsubmit = async e => { e.preventDefault(); const m = await api.addAgent($('saddt').value); $('sadderr').textContent = m; if (!m) { $('saddt').value = ''; drawSaved(await api.saved()); drawVaults(); } };
+$('supdates').onchange = () => api.setSettings({ updates: $('supdates').checked });
+$('scheck').onclick = async () => {
+  if ($('scheck').getAttribute('aria-disabled') === 'true') return;
+  $('scheck').setAttribute('aria-disabled', 'true'); $('supnote').textContent = 'Looking…';
+  const r = await api.checkUpdate(); $('scheck').setAttribute('aria-disabled', 'false');
+  $('supnote').textContent = r.error || (r.version ? 'Version ' + r.version + ' is ready. Click Update at the top.' : 'You have the newest version.');
+};
+let updating = false;
+api.onUpdate(v => { if (updating) return; $('upt').textContent = 'KeyCourier ' + v + ' is ready'; $('uperr').textContent = ''; $('update').hidden = false; });
+api.onUpdateProgress(n => { $('upbar').value = n; });
+$('upnews').onclick = () => api.updateNews();
+$('uplater').onclick = () => { $('update').hidden = true; const m = ['settings', 'guide', 'form'].find(id => !$(id).hidden); if (m) head(m); };
+$('upgo').onclick = async () => {
+  if (updating) return; updating = true; const t = $('upt').textContent;
+  $('uperr').textContent = ''; $('upt').textContent = 'Downloading the update…'; $('upbar').value = 0; $('upbar').hidden = false; $('upgo').setAttribute('aria-disabled', 'true'); $('uplater').hidden = true;
+  const m = await api.installUpdate();
+  if (!m) { $('upt').textContent = 'The installer is opening, and KeyCourier closes. Follow the installer.'; return; }
+  updating = false; $('upt').textContent = t; $('uperr').textContent = m; $('upbar').hidden = true; $('upgo').setAttribute('aria-disabled', 'false'); $('uplater').hidden = false;
+};
 $('choose').onclick = openSettings;
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === ',') { e.preventDefault(); openSettings(); } else if (e.key === 'Escape' && !$('settings').hidden) closeSettings(); });
 api.settings().then(s => { $('setup').checked = s.setup; hint(s.user); });

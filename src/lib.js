@@ -9,11 +9,11 @@ for (const [f, g] of [['servere.txt', 'servers.txt'], ['agenter.txt', 'agents.tx
   const from = path.join(BASE, WIN ? 'SSH til server' : 'SSH-noegle', f), to = path.join(DATA, g);
   try { if (fs.existsSync(from) && !fs.existsSync(to)) { fs.mkdirSync(DATA, { recursive: true }); fs.copyFileSync(from, to, fs.constants.COPYFILE_EXCL); } } catch {}
 }
-const DEFAULTS = { user: '', theme: 'system', setup: true, vaults: [] };
+const DEFAULTS = { user: '', theme: 'system', setup: true, updates: true, vaults: [] };
 const VAULT_IDS = ['1password', 'bitwarden', 'proton', 'keeper', ...(WIN ? [] : ['strongbox']), 'system'];
 function cleanSettings(o) {
   o = o && typeof o === 'object' ? o : {};
-  return { user: typeof o.user === 'string' && /^[A-Za-z0-9_][\w.-]*$/.test(o.user) ? o.user : '', theme: ['system', 'light', 'dark'].includes(o.theme) ? o.theme : 'system', setup: o.setup !== false,
+  return { user: typeof o.user === 'string' && /^[A-Za-z0-9_][\w.-]*$/.test(o.user) ? o.user : '', theme: ['system', 'light', 'dark'].includes(o.theme) ? o.theme : 'system', setup: o.setup !== false, updates: o.updates !== false,
     vaults: VAULT_IDS.filter(id => Array.isArray(o.vaults) && o.vaults.includes(id)) }; // empty list = all
 }
 function getSettings() { try { return cleanSettings(JSON.parse(fs.readFileSync(SETTINGS, 'utf8'))); } catch { return { ...DEFAULTS }; } }

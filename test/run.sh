@@ -12,6 +12,7 @@ cleanup() {
 PIDS=""; trap cleanup EXIT
 . test/env.sh
 node test/config.test.js
+node test/update.test.js
 env HOME="$H" SRV="$H/srv" KH="$RH/.ssh/known_hosts" node test/mac.test.js
 R="$PWD"; W=$(mktemp -d /tmp/wXXXX); mkdir -p "$W/cwd" "$W/ad"; cd "$W/cwd"
 env -u SSH_AUTH_SOCK TEMP=/tmp HOME="$W" APPDATA="$W/ad" APPSRC="$R/src" node "$R/test/windows.test.js"

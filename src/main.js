@@ -1,7 +1,8 @@
-const { app, BrowserWindow, ipcMain, Menu, clipboard, shell, nativeTheme, screen } = require('electron');
-const { execFile } = require('child_process');
+const { app, BrowserWindow, ipcMain, Menu, clipboard, shell, nativeTheme, screen, net } = require('electron');
+const { execFile, spawn } = require('child_process');
 const path = require('path');
-const lib = require('./lib');
+const fs = require('fs');
+const lib = require('./lib'), update = require('./update');
 const WIN = process.platform === 'win32';
 app.commandLine.appendSwitch('use-mock-keychain'); // the app stores nothing secret
 let win, job = null, answer = null;
@@ -47,14 +48,41 @@ ipcMain.handle('copy', async (_, req) => {
   catch (e) { return { ok: false, message: 'An unexpected error occurred in the app.', detail: String(e.stack || e) }; }
   finally { job = null; answer = null; }
 });
+// Updates: look on GitHub, and let the user decide when to install
+let found = null, fetching = false;
+const get = (...a) => net.fetch(...a), updateDir = () => path.join(app.getPath('userData'), 'update');
+async function checkUpdate() {
+  try { found = await update.check(app.getVersion(), get); if (found) send('update', found.version); return { version: found ? found.version : '' }; }
+  catch { return { error: 'Could not check for updates. Check your internet connection and try again.' }; }
+}
+ipcMain.handle('checkUpdate', checkUpdate);
+ipcMain.handle('updateNews', () => shell.openExternal(update.RELEASES + '/latest'));
+ipcMain.handle('installUpdate', async () => {
+  if (!found || fetching) return ''; if (job) return 'Wait until the app has finished with the server.';
+  fetching = true;
+  try {
+    let last = -1;
+    const file = await update.download(found, updateDir(), get, p => { const n = Math.floor(p * 100); if (n !== last) send('updateProgress', last = n); });
+    if (job) return 'Wait until the app has finished with the server.';
+    // The installer needs the app to be closed
+    if (WIN) await new Promise((ok, no) => { const c = spawn(file, [], { detached: true, stdio: 'ignore' }); c.once('spawn', ok); c.once('error', no); c.unref(); });
+    else { const e = await shell.openPath(file); if (e) throw new Error(e); }
+    setTimeout(() => app.quit(), 1500); return '';
+  } catch { return 'The update could not be installed. Try again, or download it from GitHub.'; }
+  finally { fetching = false; }
+});
 app.whenReady().then(() => {
   if (!only) return;
   nativeTheme.themeSource = lib.getSettings().theme;
   if (WIN) Menu.setApplicationMenu(null);
   else Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'KeyCourier', submenu: [{ role: 'about', label: 'About KeyCourier' }, { type: 'separator' }, { label: 'Settings…', accelerator: 'Cmd+,', click: () => { front(); send('openSettings'); } }, { type: 'separator' }, { role: 'hide', label: 'Hide' }, { role: 'hideOthers', label: 'Hide Others' }, { type: 'separator' }, { role: 'quit', label: 'Quit KeyCourier' }] },
+    { label: 'KeyCourier', submenu: [{ role: 'about', label: 'About KeyCourier' }, { label: 'Check for Updates…', click: () => { front(); send('openSettings', true); } }, { type: 'separator' }, { label: 'Settings…', accelerator: 'Cmd+,', click: () => { front(); send('openSettings'); } }, { type: 'separator' }, { role: 'hide', label: 'Hide' }, { role: 'hideOthers', label: 'Hide Others' }, { type: 'separator' }, { role: 'quit', label: 'Quit KeyCourier' }] },
     { label: 'Edit', submenu: [{ role: 'undo', label: 'Undo' }, { role: 'redo', label: 'Redo' }, { type: 'separator' }, { role: 'cut', label: 'Cut' }, { role: 'copy', label: 'Copy' }, { role: 'paste', label: 'Paste' }, { role: 'selectAll', label: 'Select All' }] },
     { label: 'View', submenu: [{ role: 'zoomIn', label: 'Zoom In' }, { role: 'zoomOut', label: 'Zoom Out' }, { role: 'resetZoom', label: 'Actual Size' }] },
     { label: 'Window', submenu: [{ role: 'minimize', label: 'Minimize' }, { role: 'close', label: 'Close' }] }]));
   open();
+  if (app.isPackaged) {
+    fs.rm(updateDir(), { recursive: true, force: true }, () => {}); // the installer from last time
+    if (lib.getSettings().updates) win.webContents.once('did-finish-load', () => setTimeout(checkUpdate, 2000));
+  }
 });
