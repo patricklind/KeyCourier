@@ -33,6 +33,6 @@ This runs three steps, which can also be run one at a time in this order:
 | `mac` | Signs the Mac apps locally (not approved by Apple), makes the .pkg and checks its contents |
 | `dmg` | Puts the .pkg and the guide in a .dmg |
 
-The result is in `out/`: `KeyCourier.dmg`, `KeyCourier Setup.exe` and `SHA256SUMS.txt`. Run `apps` again after every change in `src/`; the other steps stop if the app is outdated.
+The result is in `out/`: `KeyCourier.dmg`, `KeyCourier-Setup.exe` and `SHA256SUMS.txt`. Run `apps` again after every change in `src/`; the other steps stop if the app is outdated.
 
 The version number comes from `src/package.json`. Change it in `package.json` too, so the two match.

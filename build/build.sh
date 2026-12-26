@@ -18,7 +18,7 @@ fuses() { (cd "$ROOT" && run_logged npx electron-fuses write --app "$1" RunAsNod
 
 # Inside the Linux container: the apps and the Windows installer
 linux() {
-  rm -rf app source "$N.pkg" "$N.dmg" "$N Setup.exe"; mkdir -p app source; cp -r "$ROOT/src" source/mac; cp -r "$ROOT/src" source/win
+  rm -rf app source "$N.pkg" "$N.dmg" "$N-Setup.exe"; mkdir -p app source; cp -r "$ROOT/src" source/mac; cp -r "$ROOT/src" source/win
   # Only the Windows version uses ssh2, so the Mac packager must not look for it
   node -e 'const fs=require("fs"),f="source/mac/package.json",p=JSON.parse(fs.readFileSync(f));delete p.dependencies;fs.writeFileSync(f,JSON.stringify(p))'
   mkdir source/win/node_modules; for m in ssh2 asn1 bcrypt-pbkdf safer-buffer tweetnacl; do cp -r "$ROOT/node_modules/$m" source/win/node_modules/; done
@@ -30,7 +30,7 @@ linux() {
   done
   package win32 x64 "$OUT/source/win" --icon="$ROOT/build/icon.ico" --no-prune --win32metadata.CompanyName=Patrick --win32metadata.FileDescription="$N" --win32metadata.ProductName="$N"
   fuses "$OUT/app/$N-win32-x64/$N.exe"
-  makensis -V2 -DV="$V" -DAPP="$OUT/app/$N-win32-x64" -DICON="$ROOT/build/icon.ico" "-XOutFile \"$OUT/$N Setup.exe\"" "$ROOT/build/installer.nsi"
+  makensis -V2 -DV="$V" -DAPP="$OUT/app/$N-win32-x64" -DICON="$ROOT/build/icon.ico" "-XOutFile \"$OUT/$N-Setup.exe\"" "$ROOT/build/installer.nsi"
   sources > app/sources
 }
 apps() {
@@ -66,6 +66,6 @@ dmg() {
   rm -rf disk "$N.dmg"; mkdir disk; cp "$N.pkg" disk/; cp "$ROOT/docs/Read me first Mac.html" "disk/Read me first.html"
   hdiutil create -quiet -volname "$N" -srcfolder disk -fs HFS+ -format UDZO "$N.dmg"; hdiutil verify -quiet "$N.dmg"; rm -rf disk
 }
-sums() { shasum -a 256 "$N.dmg" "$N Setup.exe" > SHA256SUMS.txt; ls -lh "$N.dmg" "$N Setup.exe" SHA256SUMS.txt; }
+sums() { shasum -a 256 "$N.dmg" "$N-Setup.exe" > SHA256SUMS.txt; ls -lh "$N.dmg" "$N-Setup.exe" SHA256SUMS.txt; }
 all() { apps; mac; dmg; sums; }
 "${1:-all}"
