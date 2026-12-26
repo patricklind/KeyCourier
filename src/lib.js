@@ -8,7 +8,7 @@ const DEFAULTS = { user: '', theme: 'system', setup: true, vaults: [] };
 const VAULT_IDS = ['1password', 'bitwarden', 'proton', 'keeper', ...(WIN ? [] : ['strongbox']), 'system'];
 function cleanSettings(o) {
   o = o && typeof o === 'object' ? o : {};
-  return { user: /^[A-Za-z0-9_][\w.-]*$/.test(o.user) ? o.user : '', theme: ['system', 'light', 'dark'].includes(o.theme) ? o.theme : 'system', setup: o.setup !== false,
+  return { user: typeof o.user === 'string' && /^[A-Za-z0-9_][\w.-]*$/.test(o.user) ? o.user : '', theme: ['system', 'light', 'dark'].includes(o.theme) ? o.theme : 'system', setup: o.setup !== false,
     vaults: VAULT_IDS.filter(id => Array.isArray(o.vaults) && o.vaults.includes(id)) }; // tom liste = alle
 }
 function getSettings() { try { return cleanSettings(JSON.parse(fs.readFileSync(SETTINGS, 'utf8'))); } catch { return { ...DEFAULTS }; } }
@@ -87,7 +87,7 @@ function agents() {
   for (const l of read(AGENTS).split('\n')) add(sockPath(l));
   for (const f of ['.zshenv', '.zprofile', '.zshrc', '.bash_profile', '.bashrc', '.profile'])
     for (const l of read(path.join(HOME, f)).split('\n')) if (/^\s*(export\s+|launchctl\s+setenv\s+["']?)?SSH_AUTH_SOCK/.test(l)) add(sockPath(l));
-  for (const l of read(CONFIG).split('\n')) if (/^\s*IdentityAgent\s/i.test(l)) add(sockPath(l));
+  for (const l of read(CONFIG).split(/\r?\n/)) if (/^\s*IdentityAgent\s/i.test(l)) add(sockPath(l));
   add(process.env.SSH_AUTH_SOCK, null, true);
   return found;
 }
@@ -139,8 +139,10 @@ async function listKeys() {
 const vaultApp = id => { const v = VAULTS.find(x => x.id === id); return v ? appPath(v) : ''; };
 
 function configHosts() {
-  const r = [];
-  for (const l of read(CONFIG).split('\n')) {
+  const r = []; let own = false; // appens egne blokke er ikke aliaser
+  for (const l of read(CONFIG).split(/\r?\n/)) {
+    if (l.startsWith('# >>> SSH-nøgle til server: ')) own = true; else if (l.startsWith('# <<< SSH-nøgle til server: ')) own = false;
+    if (own) continue;
     const m = /^\s*host\s+(.+)$/i.exec(l);
     if (m) r.push(...m[1].trim().split(/\s+/).filter(h => /^[A-Za-z0-9][\w.-]*$/.test(h)));
   }
@@ -164,6 +166,7 @@ function parseServer(text) {
 }
 
 function explain(err, s) {
+  if (/REVOKED HOST KEY/.test(err)) return 'Serverens nøgle er markeret som tilbagekaldt på din computer, så appen forbinder ikke. Spørg den, der står for serveren, før du gør noget.';
   if (/IDENTIFICATION HAS CHANGED/.test(err)) return `Serveren har fået en ny identitet, siden din computer sidst så den. Er den geninstalleret, så kør "ssh-keygen -R ${s.port ? `[${s.host}]:${s.port}` : s.host}" i Terminal og prøv igen. Ellers bør du undersøge det først.`;
   if (/No route to host/.test(err)) return 'Din computer kan ikke nå serveren. Tjek adressen og netværket' + (WIN ? '.' : ', og at appen har lov til Lokalt netværk under Systemindstillinger → Anonymitet & sikkerhed.');
   if (/timed out/i.test(err)) return 'Serveren svarer ikke. Tjek adressen, og om du skal være på VPN.';
@@ -201,6 +204,14 @@ class Job {
       let out = '', err = '', open = true, tries = 0, last = '';
       const child = this.child = spawn('ssh', args, { detached: true, stdio: ['pipe', 'pipe', 'pipe'],
         env: { ...process.env, SSH_ASKPASS: path.join(dir, 'askpass'), SSH_ASKPASS_REQUIRE: 'force', DISPLAY: process.env.DISPLAY || ':0', LC_ALL: 'C' } });
+      // Åbner røret uden at vente: er ssh væk, må skrivningen aldrig hænge
+      const send = (f, text, n = 0) => {
+        if (!open || this.cancelled) return;
+        fs.open(f, fs.constants.O_WRONLY | fs.constants.O_NONBLOCK, (e, fd) => {
+          if (e) { if (e.code === 'ENXIO' && n < 100) setTimeout(() => send(f, text, n + 1), 30); return; }
+          fs.write(fd, text, () => fs.close(fd, () => {}));
+        });
+      };
       const poll = setInterval(async () => {
         const f = path.join(dir, 'req');
         if (!fs.existsSync(f)) return;
@@ -208,7 +219,7 @@ class Job {
         const kind = /yes\/no/.test(text) ? 'hostkey' : 'password';
         tries = text === last ? tries + 1 : 1; last = text;
         const a = await this.onPrompt({ kind, text, retry: kind === 'password' && tries > 1 });
-        if (open) fs.writeFile(path.join(dir, 'ans'), (a === null ? '!' : 'x' + String(a).replace(/[\r\n]/g, '')) + '\n', () => {});
+        send(path.join(dir, 'ans'), (a === null ? '!' : 'x' + String(a).replace(/[\r\n]/g, '')) + '\n');
       }, 80);
       const timer = timeout && setTimeout(() => this.kill(), timeout);
       const end = code => {
@@ -227,28 +238,50 @@ class Job {
   }
 }
 
-// Lægger (eller udskifter) en blok for serveren øverst i ~/.ssh/config
+const pubName = key => `ssh-til-server_${crypto.createHash('sha256').update(key).digest('hex').slice(0, 12)}.pub`;
+const blockName = s => s.dest + (s.port ? ':' + s.port : '');
+// Er Terminal allerede sat op til at bruge nøglen til netop den bruger, server og port?
+function hasConfig(s, key) {
+  const l = read(CONFIG).split(/\r?\n/), a = l.indexOf('# >>> SSH-nøgle til server: ' + blockName(s)), b = l.indexOf('# <<< SSH-nøgle til server: ' + blockName(s), a);
+  return a >= 0 && b > a && l.slice(a, b).includes('  IdentityFile ~/.ssh/' + pubName(key));
+}
+
+// Lægger (eller udskifter) en blok øverst i ~/.ssh/config. Den gælder kun den valgte bruger og port på serveren.
+// Blokke for andre brugere og porte bliver stående, også dem fra ældre udgaver, hvor kun værtsnavnet stod i mærket.
 function saveConfig(s, key, agent) {
-  const id = crypto.createHash('sha256').update(key).digest('hex').slice(0, 12);
-  const pub = `ssh-til-server_${id}.pub`;
+  const pub = pubName(key);
   fs.mkdirSync(SSHDIR, { recursive: true, mode: 0o700 });
   fs.writeFileSync(path.join(SSHDIR, pub), key + ' ssh-til-server\n', { mode: 0o600 });
-  const b = `# >>> SSH-nøgle til server: ${s.host}`, e = `# <<< SSH-nøgle til server: ${s.host}`;
-  const old = read(CONFIG);
-  let skip = false;
-  const kept = old.split('\n').filter(l => { if (l === b) skip = true; const k = !skip; if (l === e) skip = false; return k; });
-  if (skip) throw new Error('En tidligere blok i ~/.ssh/config mangler sin slutlinje.');
-  const text = [b, `Host ${s.host}`, ...(s.port ? [`  Port ${s.port}`] : []), `  IdentityFile ~/.ssh/${pub}`, '  IdentitiesOnly yes',
-    WIN ? (agent.system ? '' : `  IdentityAgent ${agent.sock.replace(/\\/g, '/')}`) : agent.system ? '  IdentityAgent SSH_AUTH_SOCK' : `  IdentityAgent "${agent.sock}"`, 'Match all', e, ...kept].filter((l, i) => i > 6 || l !== '').join('\n');
+  // latin1 bevarer hver byte, uanset hvilken tegnkodning filen har
+  const raw = t => Buffer.from(t, 'utf8').toString('latin1');
+  const user = s.dest.includes('@') ? s.dest.split('@')[0] : '', who = blockName(s);
+  const mark = (c, n) => raw(`# ${c} SSH-nøgle til server: ${n}`);
+  const start = mark('>>>', who), stop = mark('<<<', who), ported = mark('>>>', s.dest + ':'), portEnd = mark('<<<', s.dest + ':');
+  const old = fs.existsSync(CONFIG) ? fs.readFileSync(CONFIG, 'latin1') : '';
+  let skip = false, up = false;
+  const first = [], kept = []; // first: blokke med port skal stå før blokken uden port, for ssh bruger det første svar
+  for (const x of old.split('\n')) {
+    const l = x.replace(/\r$/, '');
+    if (l === start) skip = true; else if (!s.port && l.startsWith(ported)) up = true;
+    if (!skip) (up ? first : kept).push(x);
+    if (l === stop) skip = false; else if (l.startsWith(portEnd)) up = false;
+  }
+  if (skip || up) throw new Error('En tidligere blok i ~/.ssh/config mangler sin slutlinje.');
+  const ident = WIN ? (agent.system ? '' : `  IdentityAgent ${agent.sock.replace(/\\/g, '/')}`) : agent.system ? '  IdentityAgent SSH_AUTH_SOCK' : `  IdentityAgent "${agent.sock}"`;
+  // ssh kan ikke vælge blok efter port, så det klarer en lille test. Windows har kun én agent, så dér er det ikke nødvendigt
+  const only = s.port && !WIN ? ` exec "test %p = ${+s.port}"` : '';
+  const block = ['# >>> SSH-nøgle til server: ' + who, user || only ? `Match originalhost ${s.host}${user ? ' user ' + user : ''}${only}` : `Host ${s.host}`, `  IdentityFile ~/.ssh/${pub}`, '  IdentitiesOnly yes',
+    ...(ident ? [ident] : []), 'Match all', '# <<< SSH-nøgle til server: ' + who].map(raw);
+  let text = [...first, ...block, ...kept].join('\n'); if (!text.endsWith('\n')) text += '\n';
   if (text === old) return;
   const tmp = path.join(SSHDIR, `.config-test-${process.pid}`);
   try {
-    fs.writeFileSync(tmp, text, { mode: 0o600 });
+    fs.writeFileSync(tmp, text, { encoding: 'latin1', mode: 0o600 });
     const exe = WIN ? win.sshExe() : 'ssh';
-    if (exe) execFileSync(exe, ['-G', '-F', tmp, s.host], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+    if (exe) execFileSync(exe, [...(s.port ? ['-p', s.port] : []), '-G', '-F', tmp, '--', s.dest], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
   } finally { fs.rmSync(tmp, { force: true }); }
-  if (old) fs.writeFileSync(`${CONFIG}.backup-${new Date().toISOString().replace(/[:.]/g, '-')}`, old, { mode: 0o600 });
-  fs.writeFileSync(CONFIG, text.endsWith('\n') ? text : text + '\n', { mode: 0o600 });
+  if (old) fs.copyFileSync(CONFIG, `${CONFIG}.backup-${new Date().toISOString().replace(/[:.]/g, '-')}`);
+  fs.writeFileSync(CONFIG, text, { encoding: 'latin1', mode: 0o600 });
 }
 
 function remember(label) {
@@ -264,12 +297,12 @@ async function copyKey(job, { key, server, setup, agent: want }, onStep) {
   if (!k) return { ok: false, message: 'Det ligner ikke en offentlig SSH-nøgle.' };
   const port = s.port ? ['-p', s.port] : [];
   onStep('copy', 'run', `Lægger nøglen på ${s.label}`);
-  const r = WIN ? await win.run(job, s, { command: REMOTE, input: k.key + ' ssh-til-server\n', agent: (await agents())[0]?.sock }) : await job.ssh([...port, '-o', 'ConnectTimeout=15', '-o', 'StrictHostKeyChecking=ask', '-o', 'PreferredAuthentications=keyboard-interactive,password,publickey', '--', s.dest, REMOTE], k.key + ' ssh-til-server\n');
+  const r = WIN ? await win.run(job, s, { command: REMOTE, input: k.key + ' ssh-til-server\n', agent: (await agents())[0]?.sock }) : await job.ssh([...port, '-o', 'ConnectTimeout=15', '-o', 'ControlMaster=no', '-o', 'ControlPath=none', '-o', 'StrictHostKeyChecking=ask', '-o', 'PreferredAuthentications=keyboard-interactive,password,publickey', '--', s.dest, REMOTE], k.key + ' ssh-til-server\n');
   if (job.cancelled) return { cancelled: true };
   const added = /TILFOEJET/.test(r.out);
   if (!added && !/FANDTES/.test(r.out)) {
     onStep('copy', 'fail', 'Nøglen blev ikke kopieret');
-    return { ok: false, message: explain(r.err, s), detail: r.err || `ssh sluttede med kode ${r.code}` };
+    return { ok: false, message: r.code > 0 && r.code !== 255 ? 'Appen loggede ind, men kunne ikke gemme nøglen i ~/.ssh på serveren. Tjek, at brugeren må skrive dér.' : explain(r.err, s), detail: r.err || `ssh sluttede med kode ${r.code}` };
   }
   onStep('copy', 'ok', added ? 'Nøglen ligger på serveren' : 'Nøglen lå der allerede');
   try { remember(s.label); } catch {}
@@ -285,22 +318,25 @@ async function copyKey(job, { key, server, setup, agent: want }, onStep) {
   onStep('test', 'run', `Tester login. Godkend i ${agent.name}, hvis den spørger`);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sshtil-')), pub = path.join(dir, 'key.pub');
   fs.writeFileSync(pub, k.key + '\n', { mode: 0o600 });
-  const t = WIN ? await win.run(job, s, { command: 'exit 0', key: k.key, agent: agent.sock }) : await job.ssh([...port, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', '-o', 'PreferredAuthentications=publickey', '-o', 'IdentitiesOnly=yes', '-o', `IdentityAgent="${agent.sock}"`, '-i', pub, '--', s.dest, 'exit 0'], '', 90000);
+  const t = WIN ? await win.run(job, s, { command: 'exit 0', key: k.key, agent: agent.sock }) : await job.ssh([...port, '-v', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', '-o', 'ControlMaster=no', '-o', 'ControlPath=none', '-o', 'PreferredAuthentications=publickey', '-o', 'IdentitiesOnly=yes', '-o', `IdentityAgent="${agent.sock}"`, '-i', pub, '--', s.dest, 'exit 0'], '', 90000);
   fs.rmSync(dir, { recursive: true, force: true });
   if (job.cancelled) return { cancelled: true, copied: true };
+  // -v viser, hvilken nøgle serveren tog. Det skal være den valgte og ikke en anden fra ~/.ssh/config
+  if (!WIN && t.code === 0 && !t.err.split('\n').some(l => /Server accepts key/.test(l) && l.includes(k.fp))) t.code = -2;
+  t.err = t.err.split('\n').filter(l => !/^(debug\d:|OpenSSH_)/.test(l)).join('\n').trim();
   if (t.code !== 0) {
     onStep('test', 'warn', 'Login med nøglen virkede ikke');
     return { ok: false, copied: true, message: `Nøglen ligger på serveren, men testen lykkedes ikke. Tjek, at ${agent.name} er låst op, og at du godkendte. Ellers tillader serveren måske ikke login med nøgle.`, detail: t.err };
   }
   onStep('test', 'ok', 'Login med nøglen virker');
   const cmd = 'ssh ' + (s.port ? `-p ${s.port} ` : '') + s.dest;
-  if (!setup) return { ok: true, command: cmd };
+  if (!setup) return agent.system || hasConfig(s, k.key) ? { ok: true, command: cmd } : { ok: true, message: 'Nøglen virker, men Terminal er ikke sat op til at bruge den. Sæt flueben ved Brug nøglen automatisk i Terminal, hvis du vil have det.' };
   onStep('config', 'run', 'Sætter Terminal op');
   try { saveConfig(s, k.key, agent); } catch (e) {
     onStep('config', 'warn', 'Terminal blev ikke sat op');
     return { ok: false, copied: true, message: 'Nøglen virker, men ~/.ssh/config kunne ikke ændres.', detail: String(e.stderr || e.message) };
   }
   onStep('config', 'ok', 'Terminal bruger nu nøglen');
-  return { ok: true, command: 'ssh ' + s.dest };
+  return { ok: true, command: cmd };
 }
-module.exports = { vaultChoices, getSettings, setSettings, saved, forget, VAULTS, agents, addAgent, sockPath, vaultApp, listKeys, listServers, parseServer, parseKey, copyKey, Job };
+module.exports = { vaultChoices, getSettings, setSettings, saved, forget, VAULTS, agents, addAgent, sockPath, vaultApp, listKeys, listServers, parseServer, parseKey, copyKey, saveConfig, explain, Job };
