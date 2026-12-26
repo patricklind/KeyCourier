@@ -1,20 +1,19 @@
 Unicode true
 !include MUI2.nsh
 !define N "SSH til server"
-!define V "3.5.0"
 !define UK "Software\Microsoft\Windows\CurrentVersion\Uninstall\SSHtilserver"
 Name "${N}"
-OutFile "SSH til server Setup.exe"
+ManifestDPIAware true
 InstallDir "$LOCALAPPDATA\Programs\${N}"
 RequestExecutionLevel user
 SetCompressor zlib
-VIProductVersion "3.5.0.0"
+VIProductVersion "${V}.0"
 VIAddVersionKey "ProductName" "${N}"
 VIAddVersionKey "FileDescription" "${N} Setup"
 VIAddVersionKey "FileVersion" "${V}"
 VIAddVersionKey "LegalCopyright" "Patrick"
-!define MUI_ICON icon.ico
-!define MUI_UNICON icon.ico
+!define MUI_ICON "${IKON}"
+!define MUI_UNICON "${IKON}"
 !define MUI_WELCOMEPAGE_TEXT "$(WTXT)"
 !define MUI_FINISHPAGE_TEXT "$(FTXT)"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${N}.exe"
@@ -25,12 +24,19 @@ VIAddVersionKey "LegalCopyright" "Patrick"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Danish"
-LangString WTXT ${LANG_DANISH} "Appen lægger din offentlige SSH-nøgle på en server, så du kan logge ind uden adgangskode. Den private nøgle bliver i din password-app.$\r$\n$\r$\nDu skal bruge:$\r$\n- Windows 10 eller 11$\r$\n- 1Password, Bitwarden, KeePassXC, Proton Pass eller Keeper med en SSH-nøgle$\r$\n- Serverens adresse, dit brugernavn og din adgangskode$\r$\n$\r$\nServeren skal køre Linux eller et andet Unix-system."
-LangString WTXT ${LANG_ENGLISH} "This app puts your public SSH key on a server, so you can log in without a password. The private key stays in your password manager. The app itself is in Danish.$\r$\n$\r$\nYou need:$\r$\n- Windows 10 or 11$\r$\n- 1Password, Bitwarden, KeePassXC, Proton Pass or Keeper with an SSH key$\r$\n- The server's address, your username and your password$\r$\n$\r$\nThe server must run Linux or another Unix system."
+LangString WTXT ${LANG_DANISH} "Appen lægger din offentlige SSH-nøgle på en server, så du kan logge ind uden adgangskode. Den private nøgle bliver i din password-app.$\r$\n$\r$\nDu skal bruge:$\r$\n- 64-bit Windows 10 eller 11$\r$\n- 1Password, Bitwarden, KeePassXC, Proton Pass eller Keeper med en SSH-nøgle$\r$\n- Serverens adresse, dit brugernavn og din adgangskode$\r$\n$\r$\nServeren skal køre Linux eller et andet Unix-system."
+LangString WTXT ${LANG_ENGLISH} "This app puts your public SSH key on a server, so you can log in without a password. The private key stays in your password manager. The app itself is in Danish.$\r$\n$\r$\nYou need:$\r$\n- 64-bit Windows 10 or 11$\r$\n- 1Password, Bitwarden, KeePassXC, Proton Pass or Keeper with an SSH key$\r$\n- The server's address, your username and your password$\r$\n$\r$\nThe server must run Linux or another Unix system."
 LangString FTXT ${LANG_DANISH} "Appen er installeret og ligger i Start-menuen.$\r$\n$\r$\nStartguiden viser, om du mangler at slå SSH-agenten til."
 LangString FTXT ${LANG_ENGLISH} "The app is installed. You can find it in the Start menu.$\r$\n$\r$\nThe start page shows whether you still need to turn on the SSH agent."
 LangString BUSY ${LANG_DANISH} "Luk SSH til server, og prøv igen."
 LangString BUSY ${LANG_ENGLISH} "Close SSH til server and try again."
+; Mappen ligger fast, så installeren aldrig kan tømme en anden mappe (fx via /D=)
+Function .onInit
+  StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${N}"
+FunctionEnd
+Function un.onInit
+  StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${N}"
+FunctionEnd
 !macro CHECKCLOSED
   again:
   IfFileExists "$INSTDIR\${N}.exe" 0 free
@@ -47,7 +53,7 @@ Section
   !insertmacro CHECKCLOSED
   RMDir /r "$INSTDIR"
   SetOutPath "$INSTDIR"
-  File /r "out/SSH til server-win32-x64/*"
+  File /r "${APP}/*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortCut "$SMPROGRAMS\${N}.lnk" "$INSTDIR\${N}.exe"
   WriteRegStr HKCU "${UK}" "DisplayName" "${N}"

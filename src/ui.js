@@ -4,10 +4,12 @@ function pick(n, focus) {
   sel = n;
   [...$('keys').children].forEach((b, i) => { b.setAttribute('aria-checked', i === n); b.tabIndex = i === n ? 0 : -1; if (i === n && focus) b.focus(); });
 }
+const head = id => $(id).querySelector('h1').focus();
 async function loadKeys() {
+  $('loading').hidden = false; $('nokeys').hidden = true;
   $('retry').disabled = true;
   const old = keys[sel] && keys[sel].key, r = await api.keys();
-  $('retry').disabled = false; keys = r.keys;
+  $('retry').disabled = false; $('loading').hidden = true; keys = r.keys;
   $('keys').replaceChildren(...keys.map((k, n) => {
     const b = document.createElement('button'), t = document.createElement('b'), f = document.createElement('span');
     b.className = 'key'; b.type = 'button'; b.setAttribute('role', 'radio'); t.textContent = k.name; f.textContent = k.type.replace('ssh-', '') + '  ' + k.fp; const v = document.createElement('em'); v.textContent = k.vault; b.append(v, t, f);
@@ -32,19 +34,21 @@ $('server').onkeydown = e => { if (e.key === 'Enter') $('go').click(); };
 $('go').onclick = async () => {
   if (running) return;
   const raw = pasting ? $('pub').value : keys[sel] ? keys[sel].key : '', c = await api.check($('server').value, raw);
-  if (!c.key) { $('err').textContent = pasting ? 'Det ligner ikke en offentlig SSH-nøgle. Den starter typisk med ssh-ed25519 eller ssh-rsa.' : 'Vælg først en nøgle.'; return; }
+  if (!c.key) { (pasting ? $('pub') : $('server')).focus(); $('err').textContent = pasting ? 'Det ligner ikke en offentlig SSH-nøgle. Den starter typisk med ssh-ed25519 eller ssh-rsa.' : 'Vælg først en nøgle.'; return; }
   if (c.server) { $('err').textContent = c.server; $('server').focus(); return; }
   if (running) return; running = true;
   $('form').hidden = $('nav').hidden = true; $('work').hidden = false; $('steps').replaceChildren(); $('result').hidden = $('again').hidden = true; $('cancel').hidden = false;
+  head('work');
   const r = await api.copy({ key: raw, server: $('server').value, setup: $('setup').checked, agent: pasting || !keys[sel] ? '' : keys[sel].agent });
   running = false; $('ask').hidden = true; $('pw').value = '';
-  if (r.cancelled) return back();
+  if (r.cancelled && !r.copied) return back();
+  if (r.cancelled) r.message = 'Nøglen ligger på serveren, men login er ikke testet, fordi du annullerede.';
   $('cancel').hidden = true; $('result').hidden = false; $('again').hidden = false; fixed = r.ok;
   $('rh').textContent = r.ok ? 'Færdig' : r.copied ? 'Næsten færdig' : 'Det lykkedes ikke';
-  $('rp').textContent = r.ok ? 'Du kan nu logge ind i Terminal med:' : r.message;
+  $('rp').textContent = r.command ? 'Du kan nu logge ind i Terminal med:' : r.message;
   $('cmd').hidden = !r.command; $('cmdt').textContent = r.command || '';
   $('det').hidden = !r.detail; $('det').open = false; $('dett').textContent = r.detail || '';
-  $('again').textContent = r.ok ? 'Tag en server mere' : 'Tilbage'; $('again').focus();
+  $('again').textContent = r.ok ? 'Tag en server mere' : 'Tilbage'; $('rh').focus();
 };
 function back() { $('err').textContent = ''; $('work').hidden = true; $('form').hidden = $('nav').hidden = false; if (fixed) $('server').value = ''; fixed = false; loadServers(); $('server').focus(); }
 $('again').onclick = back; $('cancel').onclick = () => api.cancel();
@@ -58,15 +62,17 @@ api.onStep((id, state, text) => {
 if (api.win) { document.body.classList.add('win'); $('addt').placeholder = $('saddt').placeholder = '\\\\.\\pipe\\…'; }
 let kind = '';
 api.onPrompt(p => {
-  kind = p.kind; const host = kind === 'hostkey';
-  $('askh').textContent = host ? 'Kender du serveren?' : p.retry ? 'Forkert adgangskode. Prøv igen' : /passphrase/i.test(p.text) ? 'Skriv kodeordet til nøglen' : 'Skriv adgangskoden til serveren';
-  $('askp').textContent = host ? 'Din computer har ikke set den før. Fortsæt kun, hvis det er den rigtige server. Dens fingeraftryk er:' : p.text.replace(/:\s*$/, '') + '. Den bliver ikke gemt.';
+  kind = p.kind; const host = kind === 'hostkey', odd = host && /different type/i.test(p.text);
+  $('askh').textContent = odd ? 'Pas på: serveren ser anderledes ud' : host ? 'Er det den rigtige server?' : p.retry ? 'Forkert adgangskode. Prøv igen' : /passphrase/i.test(p.text) ? 'Skriv kodeordet til nøglen' : 'Skriv adgangskoden til serveren';
+  $('askp').textContent = odd ? 'Din computer kender serveren med en anden nøgle. Fortsæt kun, hvis du ved, at serveren er ændret. Klik ellers Annuller, og spørg den, der står for serveren. Fingeraftrykket er nu:'
+    : host ? 'Det er første gang, du forbinder til ' + $('server').value.trim() + '. Tjek, at adressen er rigtig. Er du i tvivl, så sammenlign fingeraftrykket med det, den ansvarlige for serveren oplyser, eller klik Annuller. Serverens fingeraftryk:' : p.text.replace(/:\s*$/, '') + '. Den bliver ikke gemt.';
   const f = host && /SHA256:\S+/.exec(p.text); $('fp').hidden = !host; $('fp').textContent = f ? f[0].replace(/\.$/, '') : p.text;
-  $('pw').hidden = host; $('pw').value = ''; $('askok').textContent = host ? 'Ja, fortsæt' : 'Log ind'; $('ask').hidden = false; (host ? $('askok') : $('pw')).focus();
+  $('pw').hidden = host; $('pw').value = ''; $('askok').textContent = host ? 'Ja, fortsæt' : 'Log ind'; $('ask').hidden = false; (host ? $('askh') : $('pw')).focus();
 });
-$('ask').onsubmit = e => { e.preventDefault(); if (kind !== 'hostkey' && !$('pw').value) return; api.answer(kind === 'hostkey' ? 'yes' : $('pw').value); $('pw').value = ''; $('ask').hidden = true; };
+$('ask').onsubmit = e => { e.preventDefault(); if (kind !== 'hostkey' && !$('pw').value) return; api.answer(kind === 'hostkey' ? 'yes' : $('pw').value); $('pw').value = ''; $('ask').hidden = true; head('work'); };
 async function check() {
   $('recheck').disabled = true;
+  if (!$('checks').children.length) { const li = document.createElement('li'); li.className = 'run'; li.append(document.createElement('i'), 'Leder efter password-apps …'); $('checks').append(li); }
   const r = await api.keys();
   $('none').hidden = r.vaults.length > 0;
   $('checks').replaceChildren(...r.vaults.map(v => {
@@ -82,12 +88,12 @@ async function check() {
 $('addopen').onclick = () => { $('addbox').hidden = !$('addbox').hidden; if (!$('addbox').hidden) { $('addbox').scrollIntoView({ block: 'end' }); $('addt').focus({ preventScroll: true }); } };
 $('addbox').onsubmit = async e => { e.preventDefault(); const m = await api.addAgent($('addt').value); $('adderr').textContent = m; if (!m) { $('addt').value = ''; $('addbox').hidden = true; check(); } };
 $('setuphelp').onclick = () => { guide(); check(); };
-function guide() { if (running) return; $('form').hidden = $('work').hidden = $('settings').hidden = $('nav').hidden = true; $('guide').hidden = false; }
+function guide() { if (running) return; $('form').hidden = $('work').hidden = $('settings').hidden = $('nav').hidden = true; $('guide').hidden = false; head('guide'); }
 function savedList(id, items, empty, kind) {
   $(id).replaceChildren(...(items.length ? items : [null]).map(x => {
     const li = document.createElement('li'), t = document.createElement('span'); t.textContent = x === null ? empty : x; li.append(t);
     if (x === null) li.className = 'empty';
-    else { const b = document.createElement('button'); b.textContent = 'Glem'; b.setAttribute('aria-label', 'Glem ' + x); b.onclick = async () => drawSaved(await api.forget(kind, x)); li.append(b); }
+    else { const b = document.createElement('button'); b.textContent = 'Glem'; b.setAttribute('aria-label', 'Glem ' + x); b.onclick = async () => { const n = [...$(id).children].indexOf(li); drawSaved(await api.forget(kind, x)); const l = $(id).querySelectorAll('button'); (l[Math.min(n, l.length - 1)] || $(kind === 'agent' ? 'sagenth' : 'sservh')).focus(); }; li.append(b); }
     return li;
   }));
 }
@@ -114,10 +120,10 @@ async function openSettings() {
   const s = await api.settings(); if (running) return;
   $('suser').value = s.user; $('stheme').value = s.theme; $('ssetup').checked = s.setup; $('sversion').textContent = 'Version ' + s.version;
   $('saddt').value = $('sadderr').textContent = ''; drawSaved(await api.saved()); await drawVaults(); userNote();
-  $('form').hidden = $('work').hidden = $('guide').hidden = $('nav').hidden = true; $('settings').hidden = false; $('settings').scrollTop = 0;
+  $('form').hidden = $('work').hidden = $('guide').hidden = $('nav').hidden = true; $('settings').hidden = false; $('settings').scrollTop = 0; head('settings');
 }
 const userOk = () => !$('suser').value.trim() || /^[A-Za-z0-9_][\w.-]*$/.test($('suser').value.trim());
-function userNote() { const ok = userOk(); $('snote').className = ok ? 'note' : 'bad'; $('snote').textContent = ok ? 'Bruges, når du kun skriver serverens adresse.' : 'Et brugernavn må kun have bogstaver, tal, punktum, bindestreg og _.'; }
+function userNote() { const ok = userOk(); $('snote').className = ok ? 'note' : 'bad'; $('suser').setAttribute('aria-invalid', !ok); $('snote').textContent = ok ? 'Bruges, når du kun skriver serverens adresse.' : 'Et brugernavn må kun have bogstaver, tal, punktum, bindestreg og _.'; }
 async function closeSettings() {
   if (!userOk()) return $('suser').focus();
   const s = await api.setSettings({ user: $('suser').value.trim() });
@@ -126,11 +132,12 @@ async function closeSettings() {
 $('opensettings').onclick = openSettings; api.onSettings(openSettings); $('sdone').onclick = closeSettings;
 $('suser').oninput = userNote; $('suser').onkeydown = e => { if (e.key === 'Enter') closeSettings(); };
 $('stheme').onchange = () => api.setSettings({ theme: $('stheme').value }); $('ssetup').onchange = () => api.setSettings({ setup: $('ssetup').checked });
-$('sclear').onclick = async () => drawSaved(await api.forget('server', null));
+$('sclear').onclick = async () => { drawSaved(await api.forget('server', null)); $('sservh').focus(); };
 $('saddbox').onsubmit = async e => { e.preventDefault(); const m = await api.addAgent($('saddt').value); $('sadderr').textContent = m; if (!m) { $('saddt').value = ''; drawSaved(await api.saved()); drawVaults(); } };
 $('choose').onclick = openSettings;
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === ',') { e.preventDefault(); openSettings(); } else if (e.key === 'Escape' && !$('settings').hidden) closeSettings(); });
 api.settings().then(s => { $('setup').checked = s.setup; if (s.user) $('server').placeholder = '192.168.1.10'; });
 function leave() { try { localStorage.setItem('set', '1'); } catch {} $('guide').hidden = true; $('nav').hidden = $('form').hidden = false; loadKeys(); loadServers(); $('server').focus(); }
 $('help').onclick = () => { guide(); check(); }; $('recheck').onclick = check; $('next').onclick = leave;
-(async () => { let seen = false; try { seen = localStorage.getItem('set'); } catch {} const ok = await check(); if (ok && seen) leave(); else { guide(); $('next').focus(); } })();
+let seen = false; try { seen = localStorage.getItem('set'); } catch {}
+if (seen) leave(); else { guide(); check(); }

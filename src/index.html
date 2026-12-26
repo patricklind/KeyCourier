@@ -3,33 +3,35 @@
 <title>SSH til server</title><link rel="stylesheet" href="style.css"></head><body>
 <header>SSH til server<nav id="nav" hidden><button id="opensettings">Indstillinger</button><button id="help">Hjælp</button></nav></header>
 <main id="settings" hidden>
-  <h1>Indstillinger</h1>
+  <h1 tabindex="-1">Indstillinger</h1>
   <section><h2 id="svh">Password-apps</h2><div id="svaults" role="group" aria-labelledby="svh"></div><p class="note" id="svnote"></p></section>
-  <section><h2><label for="suser">Standard-brugernavn</label></h2><input id="suser" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="fx root"><p class="note" id="snote">Bruges, når du kun skriver serverens adresse.</p></section>
+  <section><h2><label for="suser">Standard-brugernavn</label></h2><input id="suser" aria-describedby="snote" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="fx root"><p class="note" id="snote" aria-live="polite">Bruges, når du kun skriver serverens adresse.</p></section>
   <section><h2><label for="stheme">Udseende</label></h2><select id="stheme"><option value="system">Følg systemet</option><option value="light">Lyst</option><option value="dark">Mørkt</option></select></section>
   <label class="check"><input type="checkbox" id="ssetup"><span>Brug nøglen automatisk i Terminal<small>Slår fluebenet til på forhånd, når du lægger en nøgle på en server.</small></span></label>
-  <section><h2>Gemte servere</h2><ul class="list" id="sservers"></ul><button class="link" id="sclear">Glem alle servere</button><p class="note">Det ændrer ikke noget på serverne eller i ~/.ssh/config.</p></section>
-  <section><h2>SSH-agenter, du selv har tilføjet</h2><ul class="list" id="sagents"></ul>
-    <form id="saddbox"><label for="saddt">Kommandoen fra password-appen, eller stien til agenten</label><input id="saddt" spellcheck="false" autocomplete="off" placeholder="export SSH_AUTH_SOCK=…"><p class="bad" id="sadderr" role="alert"></p><button>Tilføj</button></form></section>
+  <section><h2 id="sservh" tabindex="-1">Gemte servere</h2><ul class="list" id="sservers"></ul><button class="link" id="sclear">Glem alle servere</button><p class="note">Det ændrer ikke noget på serverne eller i ~/.ssh/config.</p></section>
+  <section><h2 id="sagenth" tabindex="-1">SSH-agenter, du selv har tilføjet</h2><ul class="list" id="sagents"></ul>
+    <form id="saddbox"><label for="saddt">Kommandoen fra password-appen, eller stien til agenten</label><input id="saddt" aria-describedby="sadderr" spellcheck="false" autocomplete="off" placeholder="export SSH_AUTH_SOCK=…"><p class="bad" id="sadderr" role="alert"></p><button>Tilføj</button></form></section>
   <p class="note" id="sversion"></p>
   <footer><button class="primary" id="sdone">Færdig</button></footer>
 </main>
 <main id="guide" hidden>
-  <div><h1>Det skal du bruge</h1><p>Appen lægger din offentlige nøgle på en server, så du kan logge ind uden adgangskode. Den private nøgle bliver i din password-app.</p></div>
-  <section><h2>En password-app med en SSH-nøgle</h2><p id="none" hidden>Appen fandt ingen. Den virker med 1Password, Bitwarden, KeePassXC, Proton Pass, Keeper og Strongbox. Installér en af dem, læg en SSH-nøgle i den, og slå dens SSH-agent til.</p>
+  <div><h1 tabindex="-1">Det skal du bruge</h1><p>Appen lægger din offentlige nøgle på en server, så du kan logge ind uden adgangskode. Den private nøgle bliver i din password-app.</p></div>
+  <section><h2>En password-app med en SSH-nøgle</h2><p class="note">Appens SSH-agent skal være slået til. Det er den funktion, der lader andre programmer bruge nøglen.</p><p id="none" hidden>Appen fandt ingen. Den virker med 1Password, Bitwarden, KeePassXC, Proton Pass, Keeper og Strongbox. Installér en af dem, læg en SSH-nøgle i den, og slå dens SSH-agent til.</p>
     <ul id="checks" aria-live="polite"></ul>
     <button class="link" id="choose">Vælg password-apps</button>
     <button class="link" id="addopen">Tilføj en SSH-agent selv</button>
-    <form id="addbox" hidden><label for="addt">Kommandoen fra password-appen, eller stien til agenten</label><input id="addt" spellcheck="false" autocomplete="off" placeholder="export SSH_AUTH_SOCK=…"><p id="adderr" role="alert"></p><button>Tilføj</button></form></section>
+    <form id="addbox" hidden><label for="addt">Kommandoen fra password-appen, eller stien til agenten</label><input id="addt" aria-describedby="adderr" spellcheck="false" autocomplete="off" placeholder="export SSH_AUTH_SOCK=…"><p id="adderr" role="alert"></p><button>Tilføj</button></form></section>
   <section><h2>Til serveren</h2><p>Adressen, dit brugernavn og din adgangskode, fx root@192.168.1.10. Det virker på Linux og andre Unix-servere, men ikke på Windows eller Cisco.</p></section>
   <footer><button id="recheck">Tjek igen</button><button class="primary" id="next">Videre</button></footer>
 </main>
 <main id="form" hidden>
+  <h1 class="sr" tabindex="-1">Læg en nøgle på en server</h1>
   <section><h2 id="kh">Hvilken nøgle?</h2>
+    <p id="loading" class="note" role="status" hidden>Leder efter nøgler …</p>
     <div id="keys" role="radiogroup" aria-labelledby="kh"></div>
     <div id="nokeys" hidden><p id="why"></p><div class="row"><button id="setuphelp">Vis, hvad der mangler</button><button id="retry">Hent igen</button></div></div>
     <button class="link" id="paste">Indsæt en offentlig nøgle selv</button>
-    <div id="pastebox" hidden><label for="pub">Offentlig nøgle</label><textarea id="pub" rows="3" spellcheck="false" placeholder="ssh-ed25519 AAAA…"></textarea></div>
+    <div id="pastebox" hidden><label for="pub">Offentlig nøgle</label><textarea id="pub" aria-describedby="err" rows="3" spellcheck="false" placeholder="ssh-ed25519 AAAA…"></textarea></div>
   </section>
   <section><h2><label for="server">Hvilken server?</label></h2>
     <input id="server" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="root@192.168.1.10" aria-describedby="err">
@@ -38,10 +40,11 @@
   <footer><p id="err" role="alert"></p><button class="primary" id="go">Læg nøglen på serveren</button></footer>
 </main>
 <main id="work" hidden>
+  <h1 class="sr" tabindex="-1">Status</h1>
   <ol id="steps" aria-live="polite"></ol>
-  <form id="ask" hidden><h2 id="askh"></h2><p id="askp"></p><code id="fp" hidden></code>
-    <input type="password" id="pw" aria-labelledby="askh" autocomplete="off"><button class="primary" id="askok"></button></form>
-  <div id="result" hidden><h2 id="rh"></h2><p id="rp"></p><div id="cmd" hidden><code id="cmdt"></code><button id="cmdc">Kopiér</button></div>
+  <form id="ask" hidden><h2 id="askh" tabindex="-1"></h2><p id="askp"></p><code id="fp" hidden></code>
+    <input type="password" id="pw" aria-labelledby="askh" aria-describedby="askp" autocomplete="off"><button class="primary" id="askok" aria-describedby="askp fp"></button></form>
+  <div id="result" hidden><h2 id="rh" tabindex="-1"></h2><p id="rp"></p><div id="cmd" hidden><code id="cmdt"></code><button id="cmdc">Kopiér</button></div>
     <details id="det" hidden><summary>Vis den tekniske fejl</summary><pre id="dett"></pre><button id="detc">Kopiér fejlen</button></details></div>
   <footer><button id="cancel">Annuller</button><button class="primary" id="again" hidden></button></footer>
 </main><script src="ui.js"></script></body></html>

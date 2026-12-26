@@ -3,7 +3,7 @@
 <h1>Install SSH til server</h1>
 <p>This app puts your public SSH key from your password manager on a server, so you can log in without a password. The private key stays in the password manager. The app is in Danish, so this guide gives the Danish button names with a translation.</p>
 <h2>What you need</h2>
-<ul><li>Windows 10 or 11</li><li>One of these password managers on your PC: 1Password, Bitwarden, KeePassXC, Proton Pass or Keeper</li><li>An SSH key stored in the password manager</li><li>The server’s address, your username and your password</li></ul>
+<ul><li>64-bit Windows 10 or 11</li><li>One of these password managers on your PC: 1Password, Bitwarden, KeePassXC, Proton Pass or Keeper</li><li>An SSH key stored in the password manager</li><li>The server’s address, your username and your password</li></ul>
 <p>The server must run Linux or another Unix system. Windows servers and Cisco are not supported.</p>
 <h2>Install the app</h2>
 <ol><li>Double-click <b>SSH til server Setup.exe</b>.</li>
@@ -20,5 +20,5 @@
 <ol><li>Open <b>SSH til server</b> from the Start menu. The start page shows whether anything is missing. Click <b>Videre</b> (Continue).</li><li>Choose a key and type the server, for example root@192.168.1.10.</li><li>Click <b>Læg nøglen på serveren</b> (Put the key on the server), and enter your server password if asked.</li></ol>
 <p>For a new server, the app shows a fingerprint. Click <b>Ja, fortsæt</b> (Yes, continue) only if you are sure it is the right server.</p>
 <h2>Good to know</h2>
-<ul><li>Open <b>Indstillinger</b> (Settings) to set a default username, choose light or dark mode, and remove saved servers.</li><li>The checkbox <b>Brug nøglen automatisk i Terminal</b> (Use the key automatically in Terminal) adds the server to ~/.ssh/config. The app saves a copy of the file first. Clear the checkbox if you don’t want this.</li><li>The app does not save your passwords.</li><li>To remove the app, use <b>Settings → Apps → Installed apps</b> in Windows.</li></ul>
+<ul><li>Open <b>Indstillinger</b> (Settings) to choose the password managers you use. On Windows, this only changes the help the app shows. You can also set a default username, choose light or dark mode, and remove saved servers.</li><li>The checkbox <b>Brug nøglen automatisk i Terminal</b> (Use the key automatically in Terminal) adds the server to ~/.ssh/config. The app saves a copy of the file first. Clear it if you don’t want this.</li><li>The app does not save your passwords.</li><li>To remove the app, use <b>Settings → Apps</b> in Windows. Keys on your servers, saved servers and your SSH settings stay as they are.</li></ul>
 </body></html>

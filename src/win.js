@@ -47,13 +47,16 @@ function knownKeys(name) {
   const out = [];
   for (const l of read(KNOWN).split('\n')) {
     const [names, type, key] = l.trim().split(/\s+/);
-    if (!key || /^[#@]/.test(names)) continue;
+    if (!key || names.startsWith('#') || names.startsWith('@')) continue;
     const hit = names.startsWith('|1|') ? (() => { const [, , salt, h] = names.split('|'); return crypto.createHmac('sha1', Buffer.from(salt, 'base64')).update(name).digest('base64') === h; })()
-      : names.toLowerCase().split(',').includes(name);
+      : (() => { const p = names.toLowerCase().split(','), m = x => new RegExp('^' + x.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$').test(name); return p.some(x => x[0] !== '!' && m(x)) && !p.some(x => x[0] === '!' && m(x.slice(1))); })();
     if (hit) out.push({ type, key });
   }
   return out;
 }
+
+// Nøgler, der er markeret @revoked i known_hosts, må aldrig godkendes
+const revoked = b64 => read(KNOWN).split('\n').some(l => { const p = l.trim().split(/\s+/); return p[0] === '@revoked' && p[3] === b64; });
 
 function agentFor(pipe, key) {
   const { OpenSSHAgent, BaseAgent, utils } = require('ssh2');
@@ -72,7 +75,7 @@ async function run(job, s, { command, input, key, agent }) {
   if (job.cancelled) return { code: -1, out: '', err: '' };
   const name = (t.port === 22 ? t.host : `[${t.host}]:${t.port}`).toLowerCase(), known = knownKeys(name);
   return new Promise(done => {
-    const c = new Client(); let out = '', err = '', reason = '', tries = 0, over = false, started = false, usedAgent = false;
+    const c = new Client(); let out = '', err = '', reason = '', pw = 0, kb = 0, last = '', over = false, started = false, usedAgent = false;
     const end = (code, e) => { if (over) return; over = true; clearTimeout(timer); job.closer = null; c.destroy(); done({ code, out, err: (reason || e || err).trim() }); };
     let timer = setTimeout(() => end(-1, 'Connection timed out'), 15000);
     job.closer = () => end(-1, '');
@@ -87,7 +90,7 @@ async function run(job, s, { command, input, key, agent }) {
       || (e.level === 'client-authentication' ? 'Permission denied' : e.message)));
     c.on('close', () => end(-1, 'Too many authentication failures eller forbindelsen blev lukket af serveren'));
     const ask = async (text, cb) => {
-      quiet(); const a = await job.onPrompt({ kind: 'password', text, retry: ++tries > 1 }); quiet();
+      quiet(); const a = await job.onPrompt({ kind: 'password', text, retry: text === last }); last = text; quiet();
       if (over) return; if (a === null) return end(-1, 'Permission denied'); cb(String(a));
     };
     c.on('keyboard-interactive', async (n, i, l, prompts, finish) => {
@@ -101,8 +104,9 @@ async function run(job, s, { command, input, key, agent }) {
       host: t.host, port: t.port, username: t.user, readyTimeout: 0, keepaliveInterval: 0, tryKeyboard: true,
       hostVerifier: (blob, ok) => {
         const type = blob.toString('latin1', 4, 4 + blob.readUInt32BE(0)), b64 = blob.toString('base64'), same = known.filter(k => k.type === type);
+        if (revoked(b64)) { reason = 'REVOKED HOST KEY'; return ok(false); }
         if (same.some(k => k.key === b64)) return ok(true);
-        if (same.length) { reason = 'REMOTE HOST IDENTIFICATION HAS CHANGED'; return ok(false); }
+        if (known.length) { reason = 'REMOTE HOST IDENTIFICATION HAS CHANGED'; return ok(false); }
         if (key) { reason = 'Host key verification failed'; return ok(false); }
         quiet();
         job.onPrompt({ kind: 'hostkey', text: `${type} SHA256:${crypto.createHash('sha256').update(blob).digest('base64').replace(/=+$/, '')}`, retry: false }).then(a => {
@@ -120,8 +124,8 @@ async function run(job, s, { command, input, key, agent }) {
         if (!started) { started = true; if (key) { next({ type: 'agent', username: t.user, agent: agentFor(agent, key) }); return; } next('none'); return; }
         if (key) return next(false);
         left = left || [];
-        if (tries < 3 && left.includes('password')) { ask(`${t.user}@${t.host}'s password: `, password => next({ type: 'password', username: t.user, password })); return; }
-        if (tries < 3 && left.includes('keyboard-interactive')) { next('keyboard-interactive'); return; }
+        if (left.includes('password') && pw++ < 3) { ask(`${t.user}@${t.host}'s password: `, password => next({ type: 'password', username: t.user, password })); return; }
+        if (left.includes('keyboard-interactive') && kb++ < 3) { next('keyboard-interactive'); return; }
         if (!usedAgent && left.includes('publickey') && agent) { usedAgent = true; next({ type: 'agent', username: t.user, agent }); return; }
         next(false);
       },

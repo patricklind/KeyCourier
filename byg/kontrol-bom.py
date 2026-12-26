@@ -24,7 +24,7 @@ def bom(b):
         p,n=ents[i][:2];return n if not p else full(p)+'/'+n
     assert cnt==len(ents),(cnt,len(ents));return V,{full(i):e for i,e in ents.items()}
 for a in('arm64','x64'):
-    r=f'out/SSH til server-darwin-{a}/root';V,E=bom(open(f'pkg/{a}.pkg/Bom','rb').read())
+    r=f'app/SSH til server-darwin-{a}/root';V,E=bom(open(f'pkg/{a}.pkg/Bom','rb').read())
     real={'.'}
     for d,ds,fs in os.walk(r):
         for x in ds+fs: real.add('./'+os.path.relpath(os.path.join(d,x),r))

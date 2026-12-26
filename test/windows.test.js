@@ -3,7 +3,7 @@ if (process.platform !== 'win32') Object.defineProperty(process, 'platform', { v
 const path=require('path'),fs=require('fs'),net=require('net'),os=require('os'),assert=require('assert');
 const APP=process.env.APPSRC;const R=m=>require(path.join(APP,m));
 (async()=>{try{
-const {Server,utils,AgentProtocol}=R('node_modules/ssh2'),lib=R('lib.js'),win=R('win.js');
+const {Server,utils,AgentProtocol}=require(fs.existsSync(path.join(APP,'node_modules/ssh2'))?path.join(APP,'node_modules/ssh2'):'ssh2'),lib=R('lib.js'),win=R('win.js');
 const ks=['Første nøgle','Server nøgle','Tredje'].map(n=>({n,k:utils.parseKey(utils.generateKeyPairSync('ed25519').private)}));
 let l=await lib.listKeys();assert.equal(l.keys.length,0);assert.equal(l.vaults[0].agent,false);console.log('ok ingen agent');
 const ag=net.createServer(s=>{const p=new AgentProtocol(false);s.on('error',()=>{});p.on('error',()=>{});p.on('identities',q=>p.getIdentitiesReply(q,ks.map(x=>({pubKey:{pubKey:x.k,comment:x.n}}))));p.on('sign',(q,pub,data,o)=>{const x=ks.find(y=>y.k.getPublicSSH().equals(pub.getPublicSSH()));p.signReply(q,x.k.sign(data,o.hash))});s.pipe(p).pipe(s)});
