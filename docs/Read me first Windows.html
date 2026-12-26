@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Install SSH til server</title>
+<style>:root{color-scheme:light dark}body{font:16px/1.55 -apple-system,system-ui,sans-serif;max-width:620px;margin:40px auto;padding:0 20px}h1{font-size:28px;line-height:1.2;margin:0 0 8px}h2{font-size:19px;margin:32px 0 8px}li{margin:6px 0}</style></head><body>
+<h1>Install SSH til server</h1>
+<p>This app puts your public SSH key from your password manager on a server, so you can log in without a password. The private key stays in the password manager. The app is in Danish, so this guide gives the Danish button names with a translation.</p>
+<h2>What you need</h2>
+<ul><li>Windows 10 or 11</li><li>One of these password managers on your PC: 1Password, Bitwarden, KeePassXC, Proton Pass or Keeper</li><li>An SSH key stored in the password manager</li><li>The server’s address, your username and your password</li></ul>
+<p>The server must run Linux or another Unix system. Windows servers and Cisco are not supported.</p>
+<h2>Install the app</h2>
+<ol><li>Double-click <b>SSH til server Setup.exe</b>.</li>
+<li>Windows may warn about an unknown publisher, because the app is not signed. If you got the file directly from someone you trust, click <b>More info</b>, then <b>Run anyway</b>. If you are in doubt, stop here and ask the sender.</li>
+<li>Follow the installer. It installs the app for your user only and does not need administrator rights.</li></ol>
+<p>On a work computer, your IT department may have blocked this. In that case, they need to install the app.</p>
+<h2>Turn on the SSH agent in your password manager</h2>
+<p>Windows can only use one SSH agent at a time, so turn it on in one password manager only.</p>
+<ul><li><b>1Password:</b> Settings → Developer. The key must be in your private vault.</li><li><b>Bitwarden:</b> Settings → Enable SSH agent.</li><li><b>Proton Pass:</b> Settings → General, then follow the extra steps it shows for Windows. Requires a paid plan other than Essentials.</li><li><b>Keeper:</b> Settings → Developer.</li><li><b>KeePassXC:</b> Tools → Settings → SSH Agent, and choose OpenSSH. Also set the key itself to be added to the agent when the database is unlocked.</li></ul>
+<h2>Check the Windows service</h2>
+<ol><li>Open <b>Services</b> from the Start menu, and find <b>OpenSSH Authentication Agent</b>.</li><li>For 1Password, Bitwarden, Proton Pass and Keeper: stop the service and set <b>Startup type</b> to <b>Disabled</b>. Then restart the password manager.</li><li>For KeePassXC: set <b>Startup type</b> to <b>Automatic</b> and start the service.</li></ol>
+<p>Changing a service needs administrator rights.</p>
+<h2>Use the app</h2>
+<ol><li>Open <b>SSH til server</b> from the Start menu. The start page shows whether anything is missing. Click <b>Videre</b> (Continue).</li><li>Choose a key and type the server, for example root@192.168.1.10.</li><li>Click <b>Læg nøglen på serveren</b> (Put the key on the server), and enter your server password if asked.</li></ol>
+<p>For a new server, the app shows a fingerprint. Click <b>Ja, fortsæt</b> (Yes, continue) only if you are sure it is the right server.</p>
+<h2>Good to know</h2>
+<ul><li>Open <b>Indstillinger</b> (Settings) to set a default username, choose light or dark mode, and remove saved servers.</li><li>The checkbox <b>Brug nøglen automatisk i Terminal</b> (Use the key automatically in Terminal) adds the server to ~/.ssh/config. The app saves a copy of the file first. Clear the checkbox if you don’t want this.</li><li>The app does not save your passwords.</li><li>To remove the app, use <b>Settings → Apps → Installed apps</b> in Windows.</li></ul>
+</body></html>

@@ -1,0 +1,34 @@
+const {Server,utils}=require('ssh2'),{spawn}=require('child_process'),fs=require('fs'),assert=require('assert'),crypto=require('crypto');
+const lib=require('../src/lib');const SH=process.env.SRV;let auth=[];
+const hk=utils.generateKeyPairSync('ed25519').private;
+const srv=new Server({hostKeys:[hk]},c=>{let n=0;c.on('error',()=>{});c.on('authentication',x=>{auth.push(x.method);
+ if(x.method==='password'&&x.password==='p w$1æ')return x.accept();
+ if(x.method==='publickey'){const ak=fs.existsSync(SH+'/.ssh/authorized_keys')?fs.readFileSync(SH+'/.ssh/authorized_keys','utf8'):'';
+  if(ak.includes(x.key.data.toString('base64'))){if(!x.signature)return x.accept();const k=utils.parseKey(x.key.algo+' '+x.key.data.toString('base64'));if(k.verify(x.blob,x.signature,x.hashAlgo)===true)return x.accept();}}
+ if(x.method!=='none'&&++n>=6)return c.end(); x.reject(['password','publickey']);});
+ c.on('ready',()=>c.on('session',a=>a().on('exec',(ok,no,i)=>{const s=ok(),p=spawn('sh',['-c',i.command],{env:{...process.env,HOME:SH}});s.pipe(p.stdin);p.stdout.pipe(s,{end:false});p.on('close',q=>{s.exit(q);s.end();});})));});
+srv.listen(0,'127.0.0.1',async()=>{const port=srv.address().port,server='ssh me@127.0.0.1:'+port;try{
+ const {keys,vaults}=await lib.listKeys();console.log(vaults.map(v=>v.name+':'+v.keys).join(', '));assert.equal(keys.length,13);const k=keys[7];
+ const H=process.env.HOME;for(const [i,o] of [['export SSH_AUTH_SOCK=/a/b.sock','/a/b.sock'],['export SSH_AUTH_SOCK="$HOME/x y.sock"',H+'/x y.sock'],['SSH_AUTH_SOCK=~/Library/Group\\ Containers/g/a.sock; export SSH_AUTH_SOCK',H+'/Library/Group Containers/g/a.sock'],['launchctl setenv "SSH_AUTH_SOCK" "/q/b.sock"','/q/b.sock'],['~/z.sock',H+'/z.sock'],['  IdentityAgent "~/L G/a.sock"',H+'/L G/a.sock'],['export SSH_AUTH_SOCK=$(launchctl getenv SSH_AUTH_SOCK)',''],['hej','']])assert.equal(lib.sockPath(i),o,i);
+ assert(/ingen agent/.test(await lib.addAgent('/findes/ikke')));assert.equal(await lib.addAgent('export SSH_AUTH_SOCK='+H+'/custom.sock'),'');const l2=await lib.listKeys();assert.equal(l2.keys.length,14);
+ for(const [i,bad] of [['root',1],['a@b;c',1],['-oX@h',1],['a@-h',1],['a@h:99999',1],['root@172.31.1.50',0]])assert.equal(!!lib.parseServer(i).error,!!bad,i);
+ assert(!lib.parseKey('ssh-rsa '+k.key.split(' ')[1]));
+ const go=async(answers,o={})=>{const ps=[],st=[];const j=new lib.Job(async p=>{ps.push(p);const a=answers.shift();if(a==='CANCEL'){setTimeout(()=>j.cancel(),50);return new Promise(()=>{});}return a;});const r=await lib.copyKey(j,{key:k.key,server,setup:true,...o},(...a)=>st.push(a.slice(0,2).join(':')));return{r,ps,st};};
+ let x=await go([null]);assert(!x.r.ok&&/ikke godkendt/.test(x.r.message),JSON.stringify(x));console.log('ok afvist server');
+ x=await go(['yes','CANCEL']);assert(x.r.cancelled);console.log('ok annuller ved adgangskode');
+ x=await go(['forkert','p w$1æ']);assert(x.r.ok,JSON.stringify(x));assert(x.ps[1].retry);assert.deepEqual(x.st.filter(s=>/ok/.test(s)),['copy:ok','test:ok','config:ok']);console.log('ok kopieret',x.r.command,x.ps.map(p=>p.text));
+ x=await go(['p w$1æ']);assert(x.r.ok);const ak=fs.readFileSync(SH+'/.ssh/authorized_keys','utf8').trim().split('\n');assert.equal(ak.length,2);console.log('ok ingen dublet');
+ const c=fs.readFileSync(process.env.HOME+'/.ssh/config','utf8');assert.equal((c.match(/>>> SSH/g)||[]).length,1);assert(c.includes('ServerAliveInterval 30'));
+ for(const f of fs.readdirSync(process.env.HOME+'/.ssh').filter(f=>f.endsWith('.pub')))fs.copyFileSync(process.env.HOME+'/.ssh/'+f,require('path').dirname(process.env.KH)+'/'+f);
+ auth=[];await new Promise((r,j)=>spawn('ssh',['-F',process.env.HOME+'/.ssh/config','-o','UserKnownHostsFile='+process.env.KH,'-o','BatchMode=yes','me@127.0.0.1','exit 0'],{stdio:'inherit'}).on('close',q=>q?j(Error('terminal-login '+q)):r()));console.log('ok almindelig ssh med 8 nøgler',auth);
+ x=await go(['x','x','x']);assert(!x.r.ok);console.log('ok fejltekst:',x.r.message);
+ x=await go([],{server:'me@127.0.0.1:1'});assert(/tager ikke imod/.test(x.r.message));console.log('ok lukket port');
+ assert.deepEqual(lib.listServers()[0],'me@127.0.0.1:'+port);assert(!fs.readdirSync(require('os').tmpdir()).some(f=>f.startsWith('sshtil-')));
+ for(const v of ['Bitwarden','Proton Pass','Strongbox','Keeper','Mac’ens egen agent','Anden agent']){const kk=l2.keys.find(x=>x.vault===v);assert(kk,v);x=await go(['p w$1æ'],{key:kk.key,agent:kk.agent});assert(x.r.ok,v+JSON.stringify(x));
+  for(const f of fs.readdirSync(H+'/.ssh').filter(f=>f.endsWith('.pub')))fs.copyFileSync(H+'/.ssh/'+f,require('path').dirname(process.env.KH)+'/'+f);
+  await new Promise((r,j)=>spawn('ssh',['-F',H+'/.ssh/config','-o','UserKnownHostsFile='+process.env.KH,'-o','BatchMode=yes','me@127.0.0.1','exit 0'],{stdio:'inherit'}).on('close',q=>q?j(Error(v+' '+q)):r()));console.log('ok',v)}
+ lib.setSettings({vaults:['bitwarden','system','snyd']});assert.deepEqual(lib.getSettings().vaults,['bitwarden','system']);let l3=await lib.listKeys();assert.deepEqual(l3.keys.map(k=>k.vault).sort(),['Anden agent','Bitwarden','Mac’ens egen agent']);
+ lib.setSettings({user:'',vaults:['1password']});l3=await lib.listKeys();assert.equal(l3.keys.length,9);assert.deepEqual(l3.vaults.map(v=>v.id),['1password','other']);
+ await lib.addAgent(H+'/kp/keeper.sock');assert.deepEqual(lib.getSettings().vaults,['1password','keeper']);assert.equal((await lib.listKeys()).keys.length,10);await lib.forget('agent',H+'/kp/keeper.sock');
+ lib.setSettings({vaults:['strongbox']});assert.equal((await lib.listKeys()).keys.length,2);lib.setSettings({vaults:[]});assert.equal((await lib.listKeys()).keys.length,14);console.log('ok valg af password-apps');
+ const pk=utils.generateKeyPairSync('ed25519').public;x=await go(['p w$1æ'],{key:pk});assert(x.r.copied&&/ingen SSH-agent/.test(x.r.message));x=await go(['p w$1æ'],{agent:'/snyd'});assert(x.r.ok);console.log('ALT OK');process.exit(0)}catch(e){console.error(e);process.exit(1)}});
