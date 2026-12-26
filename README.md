@@ -13,6 +13,16 @@
 
 From version 3.8.0, the app looks for new versions on this page. From version 3.10.0, it gets the new version by itself and installs it when you close the app. Versions 3.8.0 and 3.9.0 open the installer one last time. It only accepts files signed with the project’s own key.
 
+## Work PCs
+
+`KeyCourier.msi` installs the app in Program Files for everyone on the PC, for example with Intune or Group Policy. It needs administrator rights. The app does not update itself there, so install the next .msi over it:
+
+```
+msiexec /i KeyCourier.msi /qn
+```
+
+Remove copies installed with `KeyCourier-Setup.exe` first, because Windows would otherwise have both. Close the app before an update, or Windows may ask for a restart (exit code 3010).
+
 ## Folders
 
 - `src/` the app (Electron)

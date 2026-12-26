@@ -162,7 +162,7 @@ async function openSettings() {
 }
 async function showSettings() {
   const s = await api.settings();
-  $('suser').value = s.user; $('stheme').value = s.theme; $('ssetup').checked = s.setup; $('supdates').checked = s.updates; $('supnote').textContent = ''; $('sversion').textContent = 'Version ' + s.version;
+  $('suser').value = s.user; $('stheme').value = s.theme; $('ssetup').checked = s.setup; $('supdates').checked = s.updates; $('scheck').hidden = $('supdates').parentNode.hidden = s.managed; $('supnote').textContent = s.managed ? 'Your organization installs new versions.' : ''; $('sversion').textContent = 'Version ' + s.version;
   $('saddt').value = $('sadderr').textContent = ''; drawSaved(await api.saved()); await drawVaults(); userNote();
   if (running) return; // a key was sent off while this loaded
   from = ['guide', 'work'].find(id => !$(id).hidden) || 'form'; // go back there afterwards

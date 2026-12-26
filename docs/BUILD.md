@@ -29,13 +29,13 @@ This runs these steps, which can also be run one at a time in this order:
 
 | Step | What it does |
 |---|---|
-| `apps` | Builds the apps and the Windows installer in a Linux container |
+| `apps` | Builds the apps, the Windows installer and the .msi in a Linux container |
 | `mac` | Signs the Mac apps locally (not approved by Apple), makes the .pkg and the two `.tar.gz` files that installed apps update themselves with, and checks their contents |
 | `dmg` | Puts the .pkg and the guide in a .dmg |
 | `sums` | Writes the checksums and copies the guides |
 | `sign` | Signs `update.json`, which tells installed apps about the new version |
 
-The result is in `out/`: `KeyCourier.dmg`, `KeyCourier.pkg`, `KeyCourier-Mac-arm64.tar.gz`, `KeyCourier-Mac-x64.tar.gz`, `update.json`, `KeyCourier-Setup.exe`, `Mac-guide.html`, `Windows-guide.html` and `SHA256SUMS.txt`. Upload all nine to a GitHub release with the tag `v` and the version number, and mark it as the latest. Installed apps look for `update.json` there. Versions 3.8.0 and 3.9.0 open the .pkg, so it must stay in every release. Run `apps` again after every change in `src/`, `build/installer.nsi` or `build/pkg/`; the other steps stop if the app is outdated.
+The result is in `out/`: `KeyCourier.dmg`, `KeyCourier.pkg`, `KeyCourier-Mac-arm64.tar.gz`, `KeyCourier-Mac-x64.tar.gz`, `update.json`, `KeyCourier-Setup.exe`, `KeyCourier.msi`, `Mac-guide.html`, `Windows-guide.html` and `SHA256SUMS.txt`. Upload all ten to a GitHub release with the tag `v` and the version number, and mark it as the latest. Installed apps look for `update.json` there. Versions 3.8.0 and 3.9.0 open the .pkg, so it must stay in every release. Run `apps` again after every change in `src/`, `build/installer.nsi`, `build/msi.js` or `build/pkg/`; the other steps stop if the app is outdated.
 
 ## The key for updates
 
