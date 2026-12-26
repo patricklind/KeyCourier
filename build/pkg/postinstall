@@ -1,0 +1,6 @@
+#!/bin/sh
+# An administrator who installs the app owns it, as if they had dragged it to Applications. Then it can update itself and delete the old version.
+# Others cannot replace apps there, and must not own an app that everyone on the Mac runs
+u=$(stat -f %Su /dev/console)
+[ -n "$u" ] && [ "$u" != root ] && dseditgroup -o checkmember -m "$u" admin >/dev/null 2>&1 && chown -Rh "$u" "$2/KeyCourier.app"
+exit 0

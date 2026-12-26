@@ -1,134 +1,111 @@
-/* A shipping label: the green band on top always shows which key goes to which server.
-   Colors come from the app icon: a white key on deep green */
-:root{color-scheme:light dark;--mono:ui-monospace,Menlo,Consolas,monospace;--ui:-apple-system,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
---bg:#f3f6f4;--card:#fff;--ink:#14211c;--dim:#52615a;--line:#dbe3df;--edge:#75847d;--acc:#0a6351;--acc2:#074f41;--accink:#fff;--sel:#e3f2ec;--bad:#a8321f;--badbg:#fbeae6;--warn:#7d5000;--warnbg:#fdf3dc;
---band:#0a5546;--bandink:#fff;--banddim:#bfe0d6;--stamp:#fff;--stampink:#0a5546;--good:#8ff0d3;--stop:#ffc2b5;--care:#ffd68a;
---shadow:0 1px 2px #14211c0d,0 2px 8px #14211c0a;--t:44px}
-@media(prefers-color-scheme:dark){:root{--bg:#141917;--card:#1e2523;--ink:#eaf0ed;--dim:#a3b0aa;--line:#303a36;--edge:#76857e;--acc:#62cfb4;--acc2:#80dcc5;--accink:#06231c;--sel:#1c3a32;--bad:#ff9d8a;--badbg:#3a221d;--warn:#f0c069;--warnbg:#33291a;
---band:#0d3d32;--banddim:#a9d3c6;--stamp:#dff5ed;--stampink:#0d3d32;--shadow:none}}
+/* Looks like the system it runs on: system font, neutral greys, the user's accent color.
+   Mac is the default. body.win changes sizes, labels and the selected row.
+   ui.js sets --acc, --accink, --ringl and --ringd from the system accent, with enough contrast */
+:root{color-scheme:light dark;
+--ui:-apple-system,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace;
+--acc:#0070eb;--accink:#fff;--ringl:#0070eb;--ringd:#3395ff;--ring:var(--ringl);
+--bg:#ececec;--field:#fff;--ink:#1d1d1f;--dim:#5a5a5e;--line:#d0d0d2;--edge:#86868a;--btn:#fff;--btnline:#c3c3c6;--press:#dcdcde;
+--link:#005cc5;--bad:#b3261e;--warn:#8a5a00;
+--r:6px;--h:28px;--side:20px;--col:52px;--gap:8px}
+@media(prefers-color-scheme:dark){:root{--ring:var(--ringd);
+--bg:#282828;--field:#1c1c1c;--ink:#ededed;--dim:#adadb0;--line:#414143;--edge:#7c7c80;--btn:#4a4a4c;--btnline:#5c5c5f;--press:#5e5e61;
+--link:#6cb2ff;--bad:#ff8a80;--warn:#f2bd5a}}
+.win{--bg:#f3f3f3;--ink:#1b1b1b;--dim:#5d5d5d;--line:#e0e0e0;--btn:#fdfdfd;--btnline:#d1d1d1;--press:#f0f0f0;--r:4px;--h:32px}
+@media(prefers-color-scheme:dark){.win{--bg:#202020;--field:#2b2b2b;--ink:#fff;--dim:#c5c5c5;--line:#3d3d3d;--edge:#8a8a8a;--btn:#2d2d2d;--btnline:#444;--press:#3a3a3a}}
+
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.45 var(--ui);cursor:default;user-select:none}
-p{margin:0}h1{font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.018em;margin:0}h2{font-size:15px;line-height:1.3;font-weight:600;letter-spacing:-.005em;margin:0 0 8px}h1:focus,h2:focus{outline:none}
-svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:13px/18px var(--ui);cursor:default;user-select:none}
+.win{font-size:14px;line-height:20px}
+h1,h2,p,ol,ul{margin:0;padding:0;list-style:none}h1,h2{font-size:inherit;font-weight:600}h1:focus,h2:focus{outline:none}#guide h1{font-size:15px;line-height:20px;margin-bottom:4px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.note,small{font-size:12px;line-height:16px;color:var(--dim)}small{display:block}.bad{color:var(--bad)}.bad:empty,.note:empty{display:none}
+code,pre{font:12px/18px var(--mono);user-select:text;overflow-wrap:anywhere}
 
-/* The band: title, and the key on its way to the server */
-header,#route{flex:none;background:var(--band);color:var(--bandink)}
-header{-webkit-app-region:drag;position:relative;height:48px;display:grid;place-items:center;font-size:13px;font-weight:600}
-.win header{-webkit-app-region:no-drag;place-items:center start;padding-left:24px}
-#nav{-webkit-app-region:no-drag;position:absolute;right:14px;top:9px;display:flex;gap:2px}
-#nav button{min-height:30px;padding:0 10px;border-color:transparent;background:none;color:var(--banddim);font-size:13px;box-shadow:none}#nav button:hover{background:#ffffff1f;color:var(--bandink)}#nav button:focus-visible{outline-color:var(--bandink);outline-offset:-1px}
+/* The Mac window has no title of its own. Windows draws one */
+header{flex:none;height:38px;line-height:38px;text-align:center;font-weight:600;-webkit-app-region:drag}.win header{display:none}
 
-#route{display:grid;grid-template-columns:minmax(0,150px) minmax(24px,1fr) minmax(0,150px);align-items:start;padding:2px 24px 14px;transition:padding .25s}
-.stop{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:13px;line-height:1.3;font-weight:600;text-align:center}
-.stop span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.stop i{position:relative;width:var(--t);height:var(--t);border-radius:28%;display:grid;place-items:center;background:var(--stamp);color:var(--stampink);transition:width .25s,height .25s,background-color .35s,color .35s}.stop svg{width:56%;height:56%}
-.to i{background:none;color:var(--bandink);box-shadow:inset 0 0 0 1.5px var(--banddim)}.blank i{color:var(--banddim)}.blank span{color:var(--banddim);font-weight:400}
-.way{height:var(--t);margin:0 calc(var(--t)/2 - 63px);position:relative;transition:height .25s}.way::before{content:"";position:absolute;left:0;right:0;top:calc(50% - 1px);border-top:2px dashed var(--banddim)}
-.way b{position:absolute;left:0;top:calc(50% - 1px);height:2px;width:0;background:var(--good)}
-.going .way b{top:calc(50% - 5px);width:10px;height:10px;border-radius:50%;animation:go 1.6s ease-in-out infinite}@keyframes go{from{left:0}to{left:calc(100% - 10px)}}
-.there .way b{width:100%;transition:width .5s ease-out}.there .to i{background:var(--stamp);color:var(--stampink);box-shadow:none}
-.there .to i::after,.broken .to i::after{position:absolute;right:-7px;bottom:-7px;width:24px;height:24px;border-radius:50%;border:3px solid var(--band);display:grid;place-items:center;font:700 12px/1 var(--ui);color:#06231c}
-.there .to i::after{content:"✓";background:var(--good);animation:pop .3s .35s ease-out backwards}@keyframes pop{from{transform:scale(0)}}
-.broken .to i{box-shadow:inset 0 0 0 2px var(--stop);color:var(--stop)}.broken .to i::after{content:"!";background:var(--stop)}
-.broken .way::after{content:"\00d7";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:0 7px;background:var(--band);color:var(--stop);font:700 24px/1 var(--ui)}
-/* The journey gets more room while it happens. Settings has no journey */
-body:has(#work:not([hidden])){--t:68px}body:has(#work:not([hidden])) #route{padding:14px 24px 26px}
-body:has(#work:not([hidden])) .stop span{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-body:has(#settings:not([hidden])) #route{display:none}
-body:has(#ask.odd:not([hidden])) .to i{box-shadow:inset 0 0 0 2px var(--care);color:var(--care)}
+/* Controls */
+button,input:not([type=checkbox]),select,textarea{font:inherit;color:inherit;min-height:var(--h);border-radius:var(--r)}
+button{flex:none;max-width:100%;padding:0 12px;border:1px solid var(--btnline);background:var(--btn)}button:active{background:var(--press)}.win button:hover{background:var(--press)}
+button[aria-disabled=true]{color:var(--dim)}
+.primary,.win .primary:hover{background:var(--acc);border-color:var(--acc);color:var(--accink);min-width:76px}.primary:active{filter:brightness(.9)}
+.link,.win .link:hover{min-height:24px;padding:0;border:0;background:none;color:var(--link);font-size:12px}.link:hover{text-decoration:underline}
+input:not([type=checkbox]),textarea{width:100%;min-width:0;padding:0 8px;border:1px solid var(--edge);background:var(--field);user-select:text}::placeholder{color:var(--dim);opacity:1}
+select{padding:0 6px;border:1px solid var(--btnline);background:var(--btn);justify-self:start}
+[type=checkbox]{flex:none;width:14px;height:14px;margin:2px 0;accent-color:var(--acc)}.win [type=checkbox]{width:18px;height:18px;margin:1px 0}
+.check{display:flex;gap:7px;align-items:flex-start}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px}input:not([type=checkbox]):focus-visible,textarea:focus-visible{outline-offset:-1px}
+[aria-invalid=true]{border-color:var(--bad)!important;outline-color:var(--bad)!important}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.row>input,.row>code{flex:1 1 0;min-width:0}
 
-/* Page */
-.win main,.win #keys,.win pre{scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
-main{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:16px;padding:14px 24px 0;scroll-padding:8px 0 96px;animation:in .2s ease-out}@keyframes in{from{opacity:0}}
-footer{margin:auto -24px 0;padding:6px 24px 10px;position:sticky;bottom:0;z-index:1;background:var(--bg);display:flex;flex-direction:column;gap:10px}
-footer::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:20px;background:linear-gradient(transparent,var(--bg));pointer-events:none}
-footer>button{min-height:46px;width:100%}.pair{flex-direction:row}.pair>button{flex:1}.pair>.primary{flex:1.6}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}.pad{padding:16px}
-.note{color:var(--dim);font-size:13px;margin-top:6px}.bad{color:var(--bad);font-weight:500;margin-top:6px}.bad:empty{display:none}
-.line{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 12px}.line .note{margin:0 0 8px}
-.row{display:flex;gap:8px}.row input{flex:1;min-width:0}.links{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:4px}
+/* Pages. A section is a label and a column of controls */
+main{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:8px var(--side) 0;scroll-padding:8px 0 60px}.win main{padding-top:16px}
+main>section{display:grid;grid-template-columns:var(--col) minmax(0,1fr);gap:4px var(--gap)}main>section>*{grid-column:2}
+section>.lab{grid-column:1;font-weight:400;text-align:right;padding-top:5px}body:not(.win) .lab::after{content:":"}
+footer{margin:auto calc(-1*var(--side)) 0;padding:10px var(--side) 8px;position:sticky;bottom:0;z-index:1;background:var(--bg);display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center}
+footer .bad{flex:1 0 100%}#settings footer,#guide footer{border-top:1px solid var(--line)}
+#nav{display:flex;gap:8px;align-items:center;margin-right:auto}body:not(.win) #help{width:24px;height:24px;min-height:0;padding:0;border-radius:50%;font-weight:500}
 
-button{font:inherit;color:inherit;min-height:34px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);transition:background-color .12s,border-color .12s}
-button:hover{border-color:var(--edge)}button:active{filter:brightness(.94)}[aria-disabled=true]{opacity:.55}
-:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.primary{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:600;width:100%}.primary:hover{background:var(--acc2);border-color:var(--acc2)}
-footer>button,#askok{border-radius:12px;font-size:15px}#askok{min-height:46px;width:100%}
-.link{border:0;background:none;padding:0;min-height:30px;margin-top:4px;color:var(--acc);font-weight:500}.link:hover{text-decoration:underline;text-underline-offset:3px}
+/* The error says the same as the hint, so only one of them shows */
+#err:not(:empty)+#shint{display:none}
 
-input:not([type=checkbox]),textarea,select{width:100%;min-height:46px;color:inherit;background:var(--card);border:1px solid var(--edge);border-radius:12px;padding:10px 14px;font:14px/1.4 var(--mono);user-select:text}
-input:focus-visible,textarea:focus-visible{outline-offset:-1px;border-color:var(--acc)}
-select{font:inherit;padding-right:8px}textarea{font-size:12px;resize:none;display:block}::placeholder{color:var(--dim);opacity:1}
-[type=checkbox]{margin:0;accent-color:var(--acc);width:17px;height:17px;flex:none}
-#pastebox label,.add label{display:block;color:var(--dim);font-size:13px;margin:0 0 6px}.add{margin-top:12px}.row button{min-height:46px}
-/* On and off settings look like switches; they are still checkboxes */
-.check{display:flex;flex-direction:row-reverse;gap:14px;align-items:center;padding:12px 14px}.check span{flex:1}.check small{display:block;font-size:13px;color:var(--dim)}
-.check input{appearance:none;width:40px;height:24px;border-radius:12px;background:var(--edge);position:relative;transition:background-color .15s}
-.check input::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
-.check input:checked{background:var(--acc)}.check input:checked::after{transform:translateX(16px);background:var(--accink)}
+/* Choosing a key. The list takes the free height of the window */
+#form .grow{flex:1 0 auto;grid-template-rows:minmax(92px,1fr) auto}
+#keybox{grid-row:1;position:relative;display:flex;flex-direction:column;border:1px solid var(--edge);background:var(--field);border-radius:var(--r);min-height:0;overflow:hidden}
+#keys{flex:1 1 0;min-height:0;overflow:auto;padding:4px}#keys:empty{display:none}
+.key,.win .key:hover{display:flex;gap:12px;justify-content:space-between;align-items:center;width:100%;padding:4px 8px;border:0;border-radius:4px;background:none;text-align:left}
+.key b{font-weight:400;overflow-wrap:anywhere}.key span{flex:none;font-size:12px;color:var(--dim)}.key:focus-visible{outline-offset:-2px}
+.key[aria-checked=true]{background:var(--acc);color:var(--accink)}.key[aria-checked=true] span{color:inherit}.key[aria-checked=true]:focus-visible{outline-color:var(--accink);outline-offset:-3px}
+.win .key{position:relative;padding-left:12px}.win .key:hover,.win .key[aria-checked=true]{background:var(--press);color:inherit}.win .key[aria-checked=true]::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--ring)}.win .key[aria-checked=true]:focus-visible{outline-color:var(--ring);outline-offset:-2px}
+body:not(.win) .key[aria-checked=true]{box-shadow:inset 0 0 0 1px var(--ring)} /* a yellow accent is hard to see on white */
+#keystatus{padding:8px 12px;border-top:1px solid var(--line)}#keys:empty+#keystatus{margin:auto;border:0;text-align:center;text-wrap:balance}
+#keys:empty+#keystatus:has(+#nokeys:not([hidden])){margin-bottom:0}#nokeys{justify-content:center;padding:0 12px 8px;margin-bottom:auto}#nokeys+.bad{padding:0 12px 10px;text-align:center}
+#form:has(#pastebox:not([hidden])) :is(#keybox,#kinfo){display:none}
+#pastebox{grid-row:1;display:flex;flex-direction:column;gap:4px}#pub{flex:1;padding:6px 8px;resize:none;font:12px/18px var(--mono)}
+.under{display:flex;flex-wrap:wrap;gap:0 12px;align-items:center;justify-content:space-between}#kh{padding-top:9px}#kinfo{min-width:0;overflow-wrap:anywhere}
+#recentbox{margin-top:-8px}#recentbox .lab{font-size:12px;line-height:16px;padding-top:4px;color:var(--dim)}
+#recent{display:flex;flex-wrap:wrap;gap:0 14px}#recent button{min-height:24px;max-width:100%;padding:0;border:0;background:none;color:var(--link);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#recent button:hover{text-decoration:underline}
 
-/* Update line. It has its own place at the bottom of the window, also when it is empty, so nothing moves when it appears */
-body:has(#update[hidden])::after{content:"";flex:none;height:37px}
-#update{flex:none;min-height:37px;padding:4px 24px;background:var(--sel);border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
-/* An offer waits until the key is delivered. A download in progress always shows */
-body:has(#work:not([hidden]) #result[hidden]) #update:not(.show),body:has(#work:not([hidden]) #result[hidden])::after{display:none}#upt{font-weight:600;font-size:13px;flex:1 1 auto}#uperr,#update progress{order:1;width:100%;margin:0}
-#update.show{padding-bottom:10px}#update .row{gap:4px 14px;align-items:center}#update .row button{min-height:28px;margin:0;font-size:13px}#update #upgo{padding:0 12px;border-radius:8px}
-#upgo{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:600}progress{display:block;height:8px;accent-color:var(--acc)}
-.field.line{align-items:center}.field.line .note{width:100%;margin:0}.field.line .note:empty{display:none}
-
-/* Choosing a key */
-#keys{max-height:248px;overflow:auto;padding:4px}
-.key{display:grid;grid-template-columns:20px minmax(0,1fr);gap:0 12px;align-items:center;width:100%;min-height:52px;padding:7px 12px 7px 10px;text-align:left;border:1px solid transparent;border-radius:10px;background:none}
-.key:hover{background:var(--bg);border-color:transparent}.key:focus-visible{outline-offset:-2px}
-.key b{display:block;font-weight:600;overflow-wrap:anywhere;text-wrap:balance}#askp,.intro p,.note,#keystatus{text-wrap:pretty}.sub{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--dim)}.sub code{font-size:11px}
-.key:not([aria-checked=true]) .fpr{display:none}
-.dot{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--edge);display:grid;place-items:center;color:transparent}.dot svg{width:14px;height:14px;stroke-width:3}.key:not([aria-checked=true]) .dot svg{visibility:hidden}
-.key[aria-checked=true]{background:var(--sel)}.key[aria-checked=true] .dot{background:var(--acc);border-color:var(--acc);color:var(--accink)}.key[aria-checked=true] .sub{color:var(--ink)}
-/* Room for the list while the app looks for keys, so the page does not jump */
-#keys:empty{height:112px;background:linear-gradient(var(--line),var(--line)) 46px 22px/110px 10px no-repeat,linear-gradient(var(--line),var(--line)) 46px 74px/150px 10px no-repeat,radial-gradient(circle,var(--line) 9px,transparent 10px) 14px 17px/20px 20px no-repeat,radial-gradient(circle,var(--line) 9px,transparent 10px) 14px 69px/20px 20px no-repeat,var(--card)}#form:has(#nokeys:not([hidden])) #keys{display:none}
-#recentbox{display:flex;gap:10px;align-items:baseline;margin-top:10px}#recentbox .note{margin:0}#recent{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
-#recent button{min-height:28px;padding:0 11px;font:12px var(--mono);border-radius:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-:is(#server,#pub)[aria-invalid]{border-color:var(--bad);outline-color:var(--bad)}
-/* No keys: say it in a box, with the way out inside */
-#form:has(#nokeys:not([hidden])) #keystatus{color:var(--ink);font-size:14px;width:100%;margin:0;padding:14px 16px 62px;background:var(--warnbg);border:1px solid var(--warn);border-radius:14px}
-#nokeys{position:relative;margin:-54px 16px 24px}#nokeys button{min-height:38px}#setuphelp{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:600}
-#form:has(#pastebox:not([hidden])) :is(#keystatus,#nokeys){display:none}
-
-/* Progress, questions and result */
-ol,ul{list-style:none;margin:0;padding:0}
-#steps{display:flex;flex-direction:column;gap:14px}#steps:empty{display:none}li{display:flex;gap:12px;align-items:center}#steps li{position:relative}
-#steps li+li::before{content:"";position:absolute;left:10px;top:-14px;height:14px;border-left:2px solid var(--line)}
-li>i{width:22px;height:22px;flex:none;border-radius:50%;display:grid;place-items:center;font:700 13px/1 var(--ui);color:var(--bg)}
-.run>i{border:2.5px solid var(--line);border-top-color:var(--acc);animation:s .8s linear infinite}.ok>i{background:var(--acc);color:var(--accink)}.ok>i::after{content:"✓"}
-.warn>i{background:var(--warn)}.fail>i{background:var(--bad)}.warn>i::after,.fail>i::after{content:"!"}@keyframes s{to{transform:rotate(1turn)}}
-#ask,#result{display:flex;flex-direction:column;gap:12px}#ask h2{margin:0;font-size:18px}#result h2{margin:0;font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-.02em}#ask p,#result>p{color:var(--dim)}#askp{overflow-wrap:anywhere}
-code,pre{font:12px/1.5 var(--mono);user-select:text;overflow-wrap:anywhere}#fp{background:var(--bg);border-radius:10px;padding:10px 12px}
-.secret{position:relative}.secret input{padding-right:76px}.secret button{position:absolute;right:6px;top:6px;min-height:34px;padding:0 10px;border:0;background:none;color:var(--acc);font-size:13px;font-weight:500}
-#cmd{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px}#cmd code{flex:1;font-size:15px}#cmdc{background:var(--sel);border-color:transparent;color:var(--acc);font-weight:600;min-height:38px}#cmdc:hover{border-color:var(--acc)}
-#result[hidden]~#det{display:none}summary{color:var(--dim)}pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0;max-height:150px;overflow:auto}
+/* Working. The choices stay in view above the steps */
+#route{display:none;padding:8px var(--side) 6px}body:has(#work:not([hidden])) #route{display:grid;gap:4px}.win #route{padding-top:16px}
+#route>div{display:grid;grid-template-columns:var(--col) minmax(0,1fr);gap:var(--gap)}#route .lab{text-align:right;color:var(--dim)}#rkey,#rserver{overflow-wrap:anywhere;user-select:text}
+#work>:not(footer,h1){margin-left:calc(var(--col) + var(--gap))}
+#steps{display:flex;flex-direction:column;gap:6px}#steps:empty{display:none}li>i{flex:none;width:16px;height:18px;font-style:normal;font-weight:600;text-align:center}
+#steps li{display:flex;gap:6px}.ok>i::after{content:"✓"/""}.warn>i{color:var(--warn)}.warn>i::after{content:"\26A0\FE0E"/""}.fail>i{color:var(--bad)}.fail>i::after{content:"✕"/""}
+.run>i{height:14px;width:14px;margin:2px 1px;background:conic-gradient(transparent,currentColor);mask:repeating-conic-gradient(from -8deg,#000 0 16deg,#0000 16deg 45deg) intersect,radial-gradient(circle,#0000 3px,#000 3.5px 7px,#0000 7px);animation:s .8s steps(8) infinite}@keyframes s{to{transform:rotate(1turn)}}
+.win .run>i{mask:radial-gradient(circle,#0000 5px,#000 5.5px 7px,#0000 7px);animation-timing-function:linear}
+#ask,#result{display:flex;flex-direction:column;gap:8px}#askp{overflow-wrap:anywhere}
+#fp,#cmdt,pre{padding:4px 8px;border:1px solid var(--line);background:var(--field);border-radius:var(--r)}#result[hidden]~#det{display:none}pre{white-space:pre-wrap;margin:8px 0;max-height:150px;overflow:auto}
+#work:has(#ask[hidden]) #askok{display:none}.odd #askh::before{content:"\26A0\FE0E  "/"";color:var(--warn)}
 /* While the app waits for an answer, nothing else should look busy */
 #work:has(#ask:not([hidden])) .run{display:none}#work:not(:has(#steps li:not(.run))):has(#ask:not([hidden])) #steps{display:none}
-#ask.odd{border:2px solid var(--warn);background:var(--warnbg)}.odd #askh{color:var(--warn)}.odd #askp{color:var(--ink)!important}.odd #fp{background:var(--card)}
 
 /* Guide */
-.intro h1{margin-bottom:6px}.intro p{color:var(--dim)}#guide section>.note:not(:last-child){margin:0 0 10px}#guide section>.note:last-child{margin:0}h2+.note{margin-top:-4px}
-#checks:empty{display:none}#checks li{align-items:flex-start;padding:12px 14px}#checks li+li,.list li+li,#svaults label+label{border-top:1px solid var(--line)}
-#checks div{flex:1;min-width:0}#checks b{font-weight:600;line-height:22px}#checks p{color:var(--dim);font-size:13px}#checks button{margin-top:8px}#checks .ok button{display:none}#addbox{scroll-margin-bottom:110px}
+#guide>section{display:block}#guide h2{margin-bottom:2px}#guide .row{margin-top:8px}
+#checks,.list{border:1px solid var(--line);background:var(--field);border-radius:var(--r)}#checks{margin-top:8px}#checks:empty{display:none}#none{margin-top:8px}
+#checks li{display:flex;gap:6px;padding:7px 10px}li+li{border-top:1px solid var(--line)}#steps li{border:0}
+#checks div{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center}#checks b{font-weight:400}#checks p{grid-column:1;font-size:12px;line-height:16px;color:var(--dim)}#checks button{grid-area:1/2/span 2}#checks .ok button{display:none}
+.add{margin-top:8px}.add .row{margin-top:4px}
 
 /* Settings */
-#settings{gap:26px}#svnote{margin:-4px 0 10px}#svaults label{display:flex;flex-wrap:wrap;align-items:center;gap:11px;padding:10px 14px}#svaults span{flex:1}#svaults small{font-size:12px;font-weight:600;color:var(--acc);background:var(--sel);border-radius:9px;padding:1px 8px}
-.field{padding:14px;border-bottom:1px solid var(--line)}.field label{display:block;margin-bottom:6px}
-.list li{padding:6px 6px 6px 14px;gap:8px;min-height:46px;font:13px var(--mono)}.list span{flex:1;overflow-wrap:anywhere}.list button{font:13px var(--ui);border-color:transparent;background:none;color:var(--acc)}.list button:hover{background:var(--sel)}.list .empty{color:var(--dim);font:13px var(--ui)}
+#settings{--col:126px;--gap:10px}#settings .lab:not(:has(+:is(input,select))){padding-top:0}#settings section>button{justify-self:start}
+#svaults{display:grid;gap:6px}#svaults label{display:flex;gap:7px}#svaults small{line-height:18px}
+.list li{display:flex;gap:8px;align-items:center;padding:2px 2px 2px 8px;min-height:var(--h)}.list span{flex:1;overflow-wrap:anywhere}.list button,.win .list button:hover{min-height:24px;padding:0 6px;border:0;background:none;color:var(--link);font-size:12px}.list button:hover{text-decoration:underline}.list .empty{color:var(--dim)}
 
-/* Small windows, zoom and other needs */
-@media(max-width:459px){.key .sub{white-space:normal;overflow-wrap:anywhere}#update{padding:4px 14px;gap:4px 10px}#update .row{gap:4px 10px}#update #upt,#update .row button{font-size:12px}#update #upgo{padding:0 10px}}
-@media(max-height:700px){body:not(:has(#work:not([hidden]))) #route{display:none}}
-@media(max-height:560px){header{height:44px}#nav{top:7px}main{gap:14px;padding-top:12px}#keys{max-height:132px}footer{padding:6px 24px 6px}.pad{padding:12px}#ask{gap:8px}
-body:has(#work:not([hidden])){--t:36px}body:has(#work:not([hidden])) #route{padding:0 24px 10px}.stop{gap:3px;font-size:12px}#route .to i::after{width:16px;height:16px;right:-6px;bottom:-4px;border-width:2px;font-size:8px}
-body:has(#ask:not([hidden])) .stop i,body:has(#ask:not([hidden])) .way b{display:none}body:has(#ask:not([hidden])) .way{height:17px;margin:0 8px}}
-@media(prefers-reduced-motion:reduce){*,::before,::after{transition:none!important}main,.there .to i::after{animation:none!important}.run>i{animation-duration:3s}.going .way b{animation:none;left:calc(50% - 5px)}}
-@media(max-width:399px){.way{margin:0 -6px}#form:has(#nokeys:not([hidden])) #keystatus{padding:12px 14px}#nokeys{margin:8px 0 0;flex-wrap:wrap}}
-@media(max-height:400px),(max-width:399px){header{height:auto;min-height:44px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:6px}#nav{position:static}}
-@media(max-height:400px),(max-width:300px){body{height:auto;min-height:100vh}main{flex:1 0 auto;overflow:visible}body:has(#update[hidden])::after{display:none}footer{position:static}footer::before{display:none}#keys{max-height:none}.pair{flex-direction:column}}
-@media(max-width:300px){#recentbox{flex-direction:column;gap:4px}#recent button{white-space:normal;overflow-wrap:anywhere}}
-@media(forced-colors:active){header,#route{border-bottom:1px solid}#route{border-top:0}.key[aria-checked=true]{border:3px solid Highlight}.stop i,.ok>i,.warn>i,.fail>i{border:1px solid}.way b{background:Highlight}.check input{appearance:auto;width:17px;height:17px}.check input::after,footer::before{display:none}}
+/* The update line. Its place is kept free, so nothing moves when it appears */
+body:has(#update[hidden])::after{content:"";flex:none;height:30px}
+#update{flex:none;min-height:30px;padding:2px var(--side);border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:0 14px;align-items:center;font-size:12px}
+#upt{flex:1 1 auto}#upgo{min-height:24px;padding:0 10px}#uperr,#update progress{order:1;width:100%}progress{height:6px;margin-bottom:8px;accent-color:var(--acc)}#uperr{padding-bottom:6px}
+/* An offer waits until the key is delivered. A download in progress always shows */
+body:has(#work:not([hidden]) #result[hidden]) #update:not(.show){visibility:hidden}
+
+/* Windows puts labels above the controls. So do narrow and zoomed windows */
+.win main>section,.win #route>div{grid-template-columns:minmax(0,1fr)}.win main>section>*{grid-column:1}.win .lab{text-align:left!important;padding-top:0!important}
+.win #form .grow{grid-template-rows:auto minmax(92px,1fr) auto}.win :is(#keybox,#pastebox){grid-row:2}.win #work>:not(footer,h1){margin-left:0}.win #route>div{grid-template-columns:52px minmax(0,1fr)}
+.win #recentbox{grid-template-columns:auto minmax(0,1fr)}.win #recentbox #recent{grid-column:2}.win #recentbox .lab{padding-top:4px!important}
+@media(max-width:459px){#update{gap:0 8px}}
+@media(max-width:399px){main>section{grid-template-columns:minmax(0,1fr)}main>section>*{grid-column:1}section>.lab{text-align:left;padding-top:0}
+#form .grow{grid-template-rows:auto minmax(92px,1fr) auto}:is(#keybox,#pastebox){grid-row:2}#work>:not(footer,h1){margin-left:0}.under{flex-wrap:wrap;gap:0 12px}#checks div{display:block}#checks button{margin-top:4px}}
+@media(max-height:400px),(max-width:300px){body{height:auto;min-height:100vh}main{flex:1 0 auto;overflow:visible}footer{position:static}body:has(#update[hidden])::after{display:none}#keys{flex:none}#recent button{white-space:normal;overflow-wrap:anywhere;text-align:left}}
+@media(prefers-reduced-motion:reduce){.run>i{animation-duration:4s}}
+@media(forced-colors:active){.key[aria-checked=true]{forced-color-adjust:none;background:Highlight;color:HighlightText}.key[aria-checked=true]:focus-visible{outline-color:HighlightText}.run>i{forced-color-adjust:none;color:CanvasText}}

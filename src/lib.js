@@ -375,7 +375,7 @@ async function copyKey(job, { key, server, setup, agent: want }, onStep) {
   }
   onStep('test', 'ok', 'Login with the key works');
   const cmd = 'ssh ' + (s.port ? `-p ${s.port} ` : '') + s.dest;
-  if (!setup) return agent.system || hasConfig(s, k.key) ? { ok: true, command: cmd } : { ok: true, message: 'The key works, but Terminal is not set up to use it. Select Use the key automatically in Terminal if you want that.' };
+  if (!setup) return agent.system || hasConfig(s, k.key) ? { ok: true, command: cmd } : { ok: true, message: 'The key works, but Terminal is not set up to use it. To do that, select “Set up Terminal to use the key” and add the key again.' };
   onStep('config', 'run', 'Setting up Terminal');
   try { saveConfig(s, k.key, agent); } catch (e) {
     onStep('config', 'warn', 'Terminal was not set up');

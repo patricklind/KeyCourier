@@ -2,6 +2,7 @@ Unicode true
 !include MUI2.nsh
 !include x64.nsh
 !include WinVer.nsh
+!include FileFunc.nsh
 !define N "KeyCourier"
 !define OLD "SSH til server" ; the app's earlier name
 !define UK "Software\Microsoft\Windows\CurrentVersion\Uninstall\KeyCourier"
@@ -32,6 +33,12 @@ LangString BUSY ${LANG_ENGLISH} "Close KeyCourier (formerly SSH til server) and 
 LangString OLDPC ${LANG_ENGLISH} "KeyCourier needs 64-bit Windows 10 or 11."
 LangString OLDARM ${LANG_ENGLISH} "On a PC with an ARM processor, KeyCourier needs Windows 11."
 Function .onInit
+  ; Only one installer at a time, because they use the same folders. Windows removes the lock when it ends
+  System::Call 'kernel32::CreateMutex(p 0, i 0, t "KeyCourierSetup") p .r1 ?e'
+  Pop $R0
+  ${If} $R0 = 183 ; it exists already
+    Abort
+  ${EndIf}
   ${IfNot} ${RunningX64}
   ${OrIfNot} ${AtLeastWin10}
     MessageBox MB_OK|MB_ICONSTOP "$(OLDPC)" /SD IDOK
@@ -49,12 +56,34 @@ FunctionEnd
 Function un.onInit
   StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${N}"
 FunctionEnd
+; /run opens the app again. The app adds it when the user clicks Restart
+!macro REOPEN
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/run" $R1
+  ${IfNot} ${Errors}
+    Exec '"$INSTDIR\${N}.exe"'
+  ${EndIf}
+!macroend
+Function .onInstFailed
+  SetOutPath "$TEMP"
+  RMDir /r "$INSTDIR.new"
+  !insertmacro REOPEN
+FunctionEnd
 !macro CHECKCLOSED EXE ID
+  StrCpy $1 0
   again${ID}:
   IfFileExists "${EXE}" 0 free${ID}
   ClearErrors
   FileOpen $0 "${EXE}" a
   IfErrors 0 closeit${ID}
+  ; An update without a window waits up to 30 seconds for the app to close
+  ${If} ${Silent}
+  ${AndIf} $1 < 60
+    IntOp $1 $1 + 1
+    Sleep 500
+    Goto again${ID}
+  ${EndIf}
   MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(BUSY)" /SD IDCANCEL IDRETRY again${ID}
   Abort
   closeit${ID}:
@@ -62,12 +91,35 @@ FunctionEnd
   free${ID}:
 !macroend
 Section
+  ; Unpack beside the app first, so a full disk or a computer that is turned off leaves the old version in place
+  RMDir /r "$INSTDIR.new"
+  ClearErrors
+  SetOutPath "$INSTDIR.new"
+  File /r "${APP}/*"
+  WriteUninstaller "$INSTDIR.new\Uninstall.exe"
+  SetOutPath "$TEMP" ; a folder in use cannot be renamed
+  ${If} ${Errors}
+    Abort
+  ${EndIf}
   !insertmacro CHECKCLOSED "$INSTDIR\${N}.exe" new
   !insertmacro CHECKCLOSED "$LOCALAPPDATA\Programs\${OLD}\${OLD}.exe" old
-  RMDir /r "$INSTDIR"
+  ${If} ${FileExists} "$INSTDIR\*.*"
+    RMDir /r "$INSTDIR.old"
+    ClearErrors
+    Rename "$INSTDIR" "$INSTDIR.old"
+    ${If} ${Errors}
+      MessageBox MB_OK|MB_ICONEXCLAMATION "$(BUSY)" /SD IDOK
+      Abort
+    ${EndIf}
+  ${EndIf}
+  ClearErrors
+  Rename "$INSTDIR.new" "$INSTDIR"
+  ${If} ${Errors}
+    Rename "$INSTDIR.old" "$INSTDIR"
+    Abort
+  ${EndIf}
+  RMDir /r "$INSTDIR.old"
   SetOutPath "$INSTDIR"
-  File /r "${APP}/*"
-  WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortCut "$SMPROGRAMS\${N}.lnk" "$INSTDIR\${N}.exe"
   WriteRegStr HKCU "${UK}" "DisplayName" "${N}"
   WriteRegStr HKCU "${UK}" "DisplayVersion" "${V}"
@@ -81,10 +133,15 @@ Section
   RMDir /r "$LOCALAPPDATA\Programs\${OLD}"
   Delete "$SMPROGRAMS\${OLD}.lnk"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SSHtilserver"
+  ${If} ${Silent}
+    !insertmacro REOPEN
+  ${EndIf}
 SectionEnd
 Section Uninstall
   !insertmacro CHECKCLOSED "$INSTDIR\${N}.exe" new
   RMDir /r "$INSTDIR"
+  RMDir /r "$INSTDIR.new"
+  RMDir /r "$INSTDIR.old"
   RMDir /r "$LOCALAPPDATA\${N}\update" ; downloaded updates
   RMDir "$LOCALAPPDATA\${N}"
   Delete "$SMPROGRAMS\${N}.lnk"
