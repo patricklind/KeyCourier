@@ -130,4 +130,6 @@ const start = (cmd, args) => new Promise((ok, no) => { const c = spawn(cmd, args
 const reopen = app => start('/bin/sh', ['-c', 'while kill -0 "$0" 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open "$1"', String(process.pid), app]);
 // Windows: the installer runs without a window, waits until the app has closed, and opens it again with /run
 const setup = (file, again) => start(file, again ? ['/S', '/run'] : ['/S']);
-module.exports = { check, download, have, same, clean, read, newer, place, unpack, leftover, swap, remove, reopen, setup, NAMES, RELEASES };
+// The .msi for work PCs adds this file. There the organization installs new versions, and the app must not do it
+const managed = () => fs.existsSync(path.join(process.resourcesPath || '', 'managed'));
+module.exports = { managed, check, download, have, same, clean, read, newer, place, unpack, leftover, swap, remove, reopen, setup, NAMES, RELEASES };

@@ -1,1 +1,1 @@
-{"name":"keycourier","productName":"KeyCourier","version":"3.10.0","main":"main.js","description":"Puts your public SSH key on a server","author":"Patrick","dependencies":{"ssh2":"2.0.0"}}
+{"name":"keycourier","productName":"KeyCourier","version":"3.11.0","main":"main.js","description":"Puts your public SSH key on a server","author":"Patrick","dependencies":{"ssh2":"2.0.0"}}

@@ -37,7 +37,7 @@ ipcMain.handle('accent', accent);
 ipcMain.handle('keys', () => lib.listKeys());
 ipcMain.handle('servers', () => lib.listServers());
 ipcMain.handle('check', (_, server, key) => ({ server: lib.parseServer(server).error || '', key: lib.parseKey(key) }));
-ipcMain.handle('settings', () => ({ ...lib.getSettings(), version: app.getVersion() }));
+ipcMain.handle('settings', () => ({ ...lib.getSettings(), version: app.getVersion(), managed: update.managed() }));
 ipcMain.handle('setSettings', (_, o) => { let s; try { s = lib.setSettings(o); } catch { s = { ...lib.getSettings(), error: UNSAVED }; } nativeTheme.themeSource = s.theme; return s; });
 ipcMain.handle('vaultChoices', () => lib.vaultChoices());
 ipcMain.handle('saved', () => lib.saved());
@@ -75,6 +75,7 @@ async function prepare(u, stop, onProgress) {
   }
 }
 async function checkUpdate() {
+  if (update.managed()) return { version: '' };
   await tidy;
   if (fetching || closing) return { version: found.version, busy: true };
   let n;
